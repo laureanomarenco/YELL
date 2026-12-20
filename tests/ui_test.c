@@ -8402,7 +8402,9 @@ static int test_div_order(void)
             const param_desc_t *d;
             ui_power_on();
             ui.home = 0; ui.page = (uint8_t)id; page_entered();
-            if (!page_visible(id) || !(d = page_desc(cur_page(), c, &vp)) || !vp || !enum_order(d))
+            if (!page_visible(id) || !(d = page_desc(cur_page(), c, &vp)) || !vp || !enum_order(d) ||
+                d->names == N_ORDER)                /* (YELL 0.0.2: ARP 2's RHYTHM has an order too, not of divisions:
+                                                     * motion_test.c arp_rhythm) */
                 continue;
             found++;
             *vp = d->names != N_SLDIV ? 2 : 1;      /* 1/16 */
