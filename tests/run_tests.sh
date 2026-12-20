@@ -311,6 +311,9 @@ if [ -f build/gen/felucca_tables.h ]; then
     # (YELL) the SIDES (tests/side_test.c): a section's two versions, a track's two takes
     $CC -O1 -w -Ibuild/gen -Ifirmware/src -o "$OUT/side_test" tests/side_test.c -lm
     run "SIDES: a section's version before its last save, a track's other take; power cuts, damaged bytes" "$OUT/side_test"
+    # (YELL 0.0.3) SIDE SWITCH: a track's takes, a section's sides, every pass while it plays (tests/side_switch_test.c)
+    $CC -O1 -w -Ibuild/gen -Ifirmware/src -o "$OUT/side_switch_test" tests/side_switch_test.c -lm
+    run "SIDE SWITCH: a track changes takes every pass, a section sides, each from its step 1 / its bar" "$OUT/side_switch_test"
     $CC -w -Ibuild/gen -Ifirmware/src -o "$OUT/startup_test" tests/startup_test.c -lm
     run "startup: saved arrangement survives initialization and idle saving (by @workeffortwaste, #134)" "$OUT/startup_test"
     $CC -w -Ibuild/gen -Ifirmware/src -o "$OUT/backup_test" tests/backup_test.c -lm

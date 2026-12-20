@@ -282,9 +282,11 @@ static int key_tests(void)
     return check("SIDE key (EDIT + A3): the take it goes to has notes, or not", ok);
 }
 
+#ifndef SIDE_SWITCH_TEST                                /* (YELL 0.0.3: tests/side_switch_test.c, its own) */
 int main(void)
 {
     int bad = section_tests() + track_tests() + key_tests();
     printf(bad ? "sides: %d FAILED\n" : "sides: all ok\n", bad);
     return bad != 0;
 }
+#endif

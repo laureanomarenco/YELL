@@ -42,6 +42,7 @@ static void sec_apply(void)
     memset(motion_locked, 0, sizeof motion_locked);
     motion_base_valid = 0;
     live.cur = (int8_t)sec_stage.section;
+    live.sw_bar = 0;                                  /* (YELL 0.0.3) */
     sec_stage.ready = 0;
     chain.applied = 1;
 }
@@ -132,6 +133,7 @@ static void chain_start(void)                         /* (seq_start) */
     chain.carry = 0;
     chain.bar_pos = 0;
     chain.armed_bar = 0;
+    live.sw_bar = 0;                                  /* (YELL 0.0.3) SIDE SWITCH: the pass from the top */
     if (!chain.armed)
         return;
     chain.armed = 0;
@@ -168,6 +170,8 @@ static void chain_tick(uint32_t n)
     chain.bar_pos -= bar;                             /* (a bar is longer than a block) */
     chain.carry = chain.bar_pos;
     srec_bar();
+    if (live.sw_bar < 255u)
+        live.sw_bar++;                                /* (YELL 0.0.3) SIDE SWITCH: one bar more of this section */
     if (chain.running) {
         uint32_t next = chain.row + 1u;
         if (chain.remaining > 1u) {

@@ -49,6 +49,8 @@ static int project_used(uint32_t slot);
 static void section_side(uint32_t s);                   /* (YELL) the SIDES: a section's, a track's (song_main.c) */
 static void track_side(void);
 static int track_side_full(void);                       /* (YELL) the take it goes to has notes (song_main.c) */
+static void track_switch(void);                         /* (YELL 0.0.3) the SIDE SWITCHES on / off (song_main.c) */
+static void section_switch(uint32_t s);
 enum { LK_HOLD, LK_SET };
 typedef struct {
     uint8_t btn, kind, fam;            /* the button, HOLD / SET, the family whose first page KNOB 1..4 edit */
@@ -75,7 +77,7 @@ static const page_t *ly_page(uint32_t l) { return l == LAYER_SCL ? &LY_SCL : l =
 #define LY_OPEN 2u                     /* ui.ly_t0: the map opened (no tap any more) */
 #define LY_COMBO 4u                    /* .. by a combo */
 #define LY_DEAD 8u                     /* .. pressed where there is no layer: does nothing */
-enum { LY_INIT, LY_RECALL, LY_SIDE }; /* EDIT: the white keys F3 G3, (YELL) A3 the track's SIDE */
+enum { LY_INIT, LY_RECALL, LY_SIDE, LY_SWITCH }; /* EDIT: the white keys F3 G3, (YELL) A3 the track's SIDE, (0.0.3) B3 its SWITCH */
 static const khint_t FX_LATCH_FOOT[3] = {{KC_KEYS, "ON / OFF"}, {KC_K14, "MACROS"}, {KC_OCTDN, "ALL OFF"}};
 static const khint_t MAC_LATCH_FOOT[3] = {{KC_K14, "M1-M4"}, {KC_SELECT, "DICE"}, {KC_LFO, "DONE"}};   /* (MACRO latched) */
 
@@ -422,10 +424,12 @@ static void rec_key(uint32_t p)
 
 /* SAVE, the song layer (song_chain.c): white key p. 1..4 (F3..B3) play section A..D (on the next bar; tapped in a row
  * in one hold: a quick chain, layer_let_go), 5..8 (C4..F4) store the music into A..D, (YELL) 9..12 (G4..C5) change
- * A..D's SIDE, 13 (D5) NAME, 14 (E5) LOOP / SONG (what PLAY plays), 15 (F5) SONG REC, 16 (G5) the SONG page */
+ * A..D's SIDE, 13 (D5) NAME, 14 (E5) LOOP / SONG (what PLAY plays), 15 (F5) SONG REC, 16 (G5) the SONG page;
+ * (YELL 0.0.3) black keys 6..9 (F#4 G#4 A#4 C#5, around the SIDE keys) A..D's SIDE SWITCH */
 #define SK_PLAY 0u                                       /* the song layer's keys (white key places) */
 #define SK_STORE 4u
 #define SK_SIDE 8u                                       /* (YELL) .. 11 */
+#define SK_SW 5u                                         /* (YELL 0.0.3) black key places 5..8: F#4 G#4 A#4 C#5 */
 #define SK_MODE 13u                                      /* (YELL: NAME, LOOP, SONG REC one key to the right) */
 #define SK_REC 14u
 #define SK_PAGE 15u
@@ -604,6 +608,8 @@ static void layer_key(uint32_t l, uint32_t k)
         dx_mute_set(dx_mute ^ DXM_LANE(p));             /* DRUM: black keys 1..8 mute each sound (lit = sounding) */
     } else if (l == LAYER_EDIT && !key_black(k) && p == LY_SIDE) {
         track_side();
+    } else if (l == LAYER_EDIT && !key_black(k) && p == LY_SWITCH) {
+        track_switch();                                 /* (YELL 0.0.3) */
     } else if (l == LAYER_EDIT && !key_black(k) && p <= LY_RECALL) {
         if (chain_busy())
             ui_message("STOP TO EDIT");
@@ -625,6 +631,8 @@ static void layer_key(uint32_t l, uint32_t k)
             ui.lane = (uint8_t)p;                       /* (black keys 1..8: the lane, as on the grid) */
     } else if (l == LAYER_SAVE && !key_black(k)) {
         song_key(p);
+    } else if (l == LAYER_SAVE && p >= SK_SW && p < SK_SW + 4u) {
+        section_switch(p - SK_SW);                      /* (YELL 0.0.3) */
     }
 }
 /* each pass: the keys the layer got now; then GLO's solo: the tracks of its keys still held (perform.c) */
@@ -819,7 +827,8 @@ static uint32_t layer_leds(uint32_t *br)
             on = e == 0u;
             can = (mask >> e) & 1u;
         } else if (l == LAYER_EDIT && !b) {             /* INIT and RECALL breathe (RECALL: a stored section) */
-            can = !chain_busy() && (p == LY_INIT || p == LY_SIDE || (p == LY_RECALL && edit_recallable()));
+            can = !chain_busy() && (p == LY_INIT || p == LY_SIDE || p == LY_SWITCH || (p == LY_RECALL && edit_recallable()));
+            on = p == LY_SWITCH && ((ts_sw >> song.sel) & 1u);   /* (YELL 0.0.3) the SWITCH on: lit */
         } else if (l == LAYER_EDIT && p < NLANE && drum_track(TSEL)) {   /* DRUM: a sound sounding lit, muted dark */
             on = !dx_lane_muted(p);
         } else if (l == LAYER_SEQ) {                    /* the tools breathe (not while a song plays); DRUM: the lane */
@@ -831,6 +840,9 @@ static uint32_t layer_leds(uint32_t *br)
                  (p == SK_MODE && live.mode) || (p >= SK_SIDE && p < SK_SIDE + 4u && ((live.sb >> (p - SK_SIDE)) & 1u));
             can = p < SK_STORE ? project_used(p) : p >= SK_SIDE && p < SK_SIDE + 4u ? (live.alt >> (p - SK_SIDE)) & 1u :
                   p < SK_STORE + 4u || p == SK_NAME || p == SK_MODE || p == SK_REC || p == SK_PAGE;
+        } else if (l == LAYER_SAVE && p >= SK_SW && p < SK_SW + 4u) {   /* (YELL 0.0.3) a SWITCH on: lit; one with */
+            on = (live.sw >> (p - SK_SW)) & 1u;         /* a side B to switch to: breathes */
+            can = (live.alt >> (p - SK_SW)) & 1u;
         } else if (l == LAYER_REC && !b && p < 1u + RL_N) {   /* the click on: lit, else it breathes; CLEAR: */
             on = p == 1u && rp_get(RP_CLICK) != 0u;    /* something to clear, not while a song plays */
             can = p ? 1u : !chain_busy() && rec_clearable();
@@ -967,6 +979,10 @@ static uint32_t ly_keyname(uint32_t l, int blk, uint32_t p, char *nm)
             str_cpy(nm, on ? "SIDE: A" : "SIDE: B", 12);   /* light one if it is empty (ta_add keeps only non-empty) */
             return busy == LS_DIM ? busy : track_side_full() ? LS_OFF : LS_LITE;
         }
+        if (p == LY_SWITCH) {                           /* (YELL 0.0.3) on: lit */
+            str_cpy(nm, "SWITCH A/B", 12);
+            return busy == LS_DIM ? busy : (ts_sw >> song.sel) & 1u ? LS_SEL : LS_OFF;
+        }
         if (p > LY_RECALL)
             return LS_OFF;
         str_cpy(nm, p == LY_INIT ? (drum_track(TSEL) ? "INIT+KIT" : "INIT") : drum_track(TSEL) ? "RCL+KIT" : "RECALL", 12);
@@ -1006,6 +1022,12 @@ static uint32_t ly_keyname(uint32_t l, int blk, uint32_t p, char *nm)
         return p ? (rp_get(RL_F[0]) ? LS_SEL : LS_OFF) : chain_busy() || !rec_clearable() ? LS_DIM : LS_OFF;
     }
     if (l == LAYER_SAVE) {
+        if (blk && p >= SK_SW && p < SK_SW + 4u) {     /* (YELL 0.0.3) SWITCH: on lit, no side B dim */
+            uint32_t k = p - SK_SW;
+            str_cpy(nm, "SW A", 12);                     /* (a black key holds 6 letters) */
+            nm[3] = (char)('A' + k);
+            return (live.sw >> k) & 1u ? LS_SEL : !((live.alt >> k) & 1u) ? LS_DIM : LS_OFF;
+        }
         if (blk)
             return LS_OFF;
         if (p < SK_STORE) {

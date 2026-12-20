@@ -47,6 +47,8 @@ static volatile uint8_t panic_req;       /* bit per track: release every soundin
 static volatile uint8_t midi_hint;       /* MIDI IN played track n - 1, which is not the selected one (the UI says so) */
 
 static uint32_t trk_index(const track_t *t) { return (uint32_t)(t - trk); }
+static uint8_t ts_sw;                              /* (YELL 0.0.3) SIDE SWITCH: the tracks that change takes every pass */
+static volatile uint8_t ts_ask;                    /* .. ISR: their last step began (song_main.c side_switch_poll) */
 static uint8_t len_was[NTRK], len_wait, len_go;   /* (YELL 1.5.2) LEN SYNC (seq_tick, len_sync) */
 static uint32_t len_res;
 
@@ -2269,6 +2271,8 @@ static void seq_tick(track_t *t, uint32_t n)
             }
         }
         t->jump_to = 0;
+        if (!start && ((ts_sw >> (trk_index(t) % NTRK)) & 1u) && t->seq_idx == (len ? len - 1u : 0u))
+            ts_ask |= (uint8_t)(1u << (trk_index(t) % NTRK));   /* (YELL 0.0.3) the other take, before step 1 */
         t->step_inst++;                                 /* (0.9.18) one more step started (seq_spill) */
         if (start) t->rev = 0;
         if (!t->seq_idx) t->tonal = 0;                  /* (0.6.42) TONAL lasts to the loop's end */

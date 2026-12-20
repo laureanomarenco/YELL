@@ -213,8 +213,8 @@ static void section_store(uint32_t s)
 /* (YELL) SAVE held, G4 A4 B4 C5: section s changes sides, between what it holds and what it held before its last save
  * (storage.c st_other). The one playing goes in as a jump does (stopped: now; playing: on the next bar; UNDO: the
  * music as it was); another only waits for its turn. While playing the change is RAM's, in flash once stopped
- * (sec_flush) */
-static void section_side(uint32_t s)
+ * (sec_flush). (YELL 0.0.3) sw: SIDE SWITCH's, at a pass's last bar: no UNDO mark, no NEXT BAR. 0: changed */
+static int section_side_of(uint32_t s, int sw)
 {
     char b[12] = "A: SIDE B";
     uint32_t bit;
@@ -223,7 +223,7 @@ static void section_side(uint32_t s)
     b[0] = (char)('A' + s);
     if (chain_busy() || chain.armed_bar) {
         ui_message("STOP THE SONG FIRST");
-        return;
+        return 1;
     }
 #if FELUCCA_FLASH
     if (flash_ok) {
@@ -231,18 +231,18 @@ static void section_side(uint32_t s)
         if (live.dirty & bit) {                       /* stored while playing, not in flash yet: it would be lost */
             if (transport_busy()) {
                 ui_message("STOP TO CHANGE SIDE");
-                return;
+                return 1;
             }
             if (sec_flush(s)) {
                 ui_message("SAVE ERROR");
-                return;
+                return 1;
             }
         }
         if (!project_used(s) || !(live.alt & bit)) {
             ui_message(project_used(s) ? "NO SIDE B YET" : "EMPTY SLOT");
-            return;
+            return 1;
         }
-        if (live.cur == (int8_t)s)
+        if (live.cur == (int8_t)s && !sw)
             undo_mark();
         proj_wire_gen++;
         n = live.swap & bit ? st_load(proj_obj(s), &proj_wire, sizeof proj_wire)
@@ -250,12 +250,12 @@ static void section_side(uint32_t s)
         if (n <= 0 || !proj_import(&proj_scratch, &proj_wire, n)) {
             live.alt &= (uint8_t)~bit;                /* (damaged) */
             ui_message("NO SIDE B YET");
-            return;
+            return 1;
         }
         proj_bound(&proj_scratch);
         if (!proj_pack(&proj_wire, &proj_scratch)) {
             ui_message("SAVE FORMAT ERROR");
-            return;
+            return 1;
         }
         memcpy(&proj_slot[s], &proj_wire, sizeof proj_slot[s]);
         live.swap ^= (uint8_t)bit;
@@ -266,27 +266,34 @@ static void section_side(uint32_t s)
         if (live.cur == (int8_t)s || live.req == (int8_t)s) {
             int play = song.playing;
             if (section_jump(s))
-                return;
+                return 1;
             ui_say(b, "");
-            if (play)
+            if (play && !sw)
                 str_cpy(ui.msg2, "NEXT BAR", sizeof ui.msg2);
         } else
             ui_say(b, "");
         ui.force = 1;
-        return;
+        return 0;
     }
 #endif
     (void)bit;
+    (void)sw;
     ui_message("NO FLASH");
+    return 1;
 }
+static void section_side(uint32_t s) { (void)section_side_of(s, 0); }
 /* (YELL) the selected track's other take (the one EDIT + A3 goes to) has notes: only a non-empty one is kept */
 static int track_side_full(void) { return ta_find(&trk_alt, song.sel) >= 0; }
 /* (YELL) EDIT held, A3: the selected track's other take (trk_side.c). The one that plays is put away, the other comes
- * (none yet: an empty one, to record): stopped or playing, REC as it is. Again: back */
-static void track_side(void)
+ * (none yet: an empty one, to record): stopped or playing, REC as it is. Again: back. (YELL 0.0.3) sw: SIDE
+ * SWITCH's, during the track's last step: silent, a section jump waiting kept, the new take from its step 1 on the
+ * next step (late, step 1 already gone: where it is) */
+static void track_side_of(uint32_t k, int sw)
 {
-    track_t *t = TSEL;
-    uint32_t k = trk_index(t), i;
+    track_t *t = &trk[k % NTRK];
+    uint32_t i, last, olen = (uint32_t)clamp(t->p[P_SLEN], 1, NSTEP);
+    int8_t req = live.req;
+    uint8_t armed = chain.armed_bar;
     trk_alt_t *a = &proj_scratch.alt;                 /* (proj_scratch: only its room) */
     step_t *st = proj_scratch.t[0].step;
     motion_store_t *m = &proj_scratch.motion;
@@ -294,8 +301,10 @@ static void track_side(void)
     uint32_t len = (uint32_t)clamp(t->p[P_SLEN], 1, NSTEP), div = (uint32_t)t->p[P_SDIV];
     char b[16] = "T1: SIDE B";
     int empty;
+    k = trk_index(t);
     if (chain_busy()) {
-        ui_message("STOP TO EDIT");
+        if (!sw)
+            ui_message("STOP TO EDIT");
         return;
     }
     at = ta_find(&trk_alt, k);
@@ -312,6 +321,7 @@ static void track_side(void)
     empty = at < 0;
     if (motion.count - motion_count(t) + m->count > MOTION_MAX) {
         ui_message("AUTOMATION FULL");
+        ts_sw &= (uint8_t)~(1u << k);                 /* (YELL 0.0.3) */
         return;
     }
     alt_copy(a, &trk_alt);
@@ -319,26 +329,102 @@ static void track_side(void)
     if ((!seq_is_empty(t) || motion_count(t)) &&
         !ta_add(a, k, t->step, (uint32_t)clamp(t->p[P_SLEN], 1, NSTEP), (uint32_t)t->p[P_SDIV], &motion)) {
         ui_message("NO ROOM FOR A SIDE");
+        ts_sw &= (uint8_t)~(1u << k);                 /* (YELL 0.0.3) */
         return;
     }
     a->on ^= (uint8_t)(1u << k);
     load_begin(t, LOAD_PAT);
     track_defaults_steps(t);                          /* (the latched notes, a jump waiting: as a clear) */
     fm1_irq_off();
+    if (sw) {
+        live.req = req;                               /* (YELL 0.0.3: a section's own SIDE SWITCH, waiting: kept) */
+        chain.armed_bar = armed;
+    }
+    last = t->seq_idx;
     memcpy(t->step, st, sizeof t->step);
     t->p[P_SLEN] = (int16_t)len;
     t->p[P_SDIV] = (int16_t)div;
+    if (sw && song.playing && t->seq_pos < 0x7FFFFFFFu && last == olen - 1u) {
+        t->seq_idx = (uint16_t)(len - 1u);            /* (YELL 0.0.3) on its last step: the next one is step 1 */
+        len_was[k] = (uint8_t)len;                    /* (in time: no LEN SYNC wait) */
+    }
     t->rh_n = t->rskip_n = 0;                         /* (a note held into the take that left: not tied into this one) */
     alt_copy(&trk_alt, a);
     fm1_irq_on();
     (void)motion_replace_track(t, m);
     load_end(t);
     pat_sig[k] = ~steps_sig(t);                       /* (the user's steps: a pattern asks before it replaces them) */
+    ui.force = 1;
+    if (sw)
+        return;
     b[1] = (char)('1' + k);
     b[9] = (trk_alt.on >> k) & 1u ? 'B' : 'A';
     ui_say(b, "");
     if (empty)
         str_cpy(ui.msg2, "EMPTY: RECORD IT", sizeof ui.msg2);
+}
+static void track_side(void) { track_side_of(song.sel, 0); }
+
+/* (YELL 0.0.3) SIDE SWITCH: the bars the music playing loops in (its longest pattern, as section_bars) */
+static uint32_t live_bars(void)
+{
+    uint32_t k, bars = 1, bar = 16u * div_samples(2);
+    if (!bar)
+        return 1;
+    for (k = 0; k < NTRK; k++) {
+        uint32_t len = (uint32_t)clamp(trk[k].p[P_SLEN], 1, NSTEP);
+        uint32_t b = (len * div_samples((uint32_t)trk[k].p[P_SDIV]) + bar - 1u) / bar;
+        bars = b > bars ? b : bars;
+    }
+    return bars > CHAIN_BARS ? CHAIN_BARS : bars;
+}
+/* (YELL 0.0.3) SIDE SWITCH (song_poll): a track whose last step began goes to its other take; the section looping,
+ * in its pass's last bar, asks for its other side (in on the next bar, as SAVE + its SIDE key). Not while a song
+ * or a quick chain plays. Failed: that switch off (the message says why) */
+static void side_switch_poll(void)
+{
+    uint32_t k, ask;
+    fm1_irq_off();
+    ask = ts_ask;
+    ts_ask = 0;
+    fm1_irq_on();
+    ask &= ts_sw;
+    for (k = 0; k < NTRK; k++)
+        if (((ask >> k) & 1u) && song.playing)
+            track_side_of(k, 1);
+    if (live.sw && song.playing && live.cur >= 0 && live.req < 0 && !chain_busy() && !chain.armed_bar &&
+        ((live.sw >> live.cur) & 1u) && live.sw_bar + 1u >= live_bars() &&
+        section_side_of((uint32_t)live.cur, 1))
+        live.sw &= (uint8_t)~(1u << live.cur);
+}
+/* (YELL 0.0.3) EDIT + B3: the selected track's SIDE SWITCH on / off */
+static void track_switch(void)
+{
+    uint32_t k = song.sel % NTRK;
+    char b[24] = "T1: SWITCH A/B ON";
+    ts_sw ^= (uint8_t)(1u << k);
+    b[1] = (char)('1' + k);
+    if (!((ts_sw >> k) & 1u))
+        str_cpy(b + 15, "OFF", 4);
+    ui_say(b, "");
+    if (((ts_sw >> k) & 1u) && !track_side_full())
+        str_cpy(ui.msg2, "OTHER SIDE EMPTY", sizeof ui.msg2);
+    ui.force = 1;
+}
+/* (YELL 0.0.3) SAVE + F#4 G#4 A#4 C#5: section s's SIDE SWITCH on / off (it needs a side B) */
+static void section_switch(uint32_t s)
+{
+    char b[24] = "A: SWITCH A/B ON";
+    uint32_t bit = 1u << (s & 3u);
+    b[0] = (char)('A' + (s & 3u));
+    if (!(live.sw & bit) && (!project_used(s & 3u) || !(live.alt & bit))) {
+        ui_message(project_used(s & 3u) ? "NO SIDE B YET" : "EMPTY SLOT");
+        return;
+    }
+    live.sw ^= (uint8_t)bit;
+    if (!(live.sw & bit))
+        str_cpy(b + 14, "OFF", 4);
+    ui_say(b, "");
     ui.force = 1;
 }
 /* RECALL: the section playing back as it was stored */
@@ -501,6 +587,7 @@ static int song_open(uint32_t n) { return song_switch(n, 0); }     /* (SAVE > PR
 static void song_poll(void)
 {
     uint32_t k;
+    side_switch_poll();                               /* (YELL 0.0.3) */
     if (chain.applied) {
         chain.applied = 0;
         for (k = 0; k < NTRK; k++)
