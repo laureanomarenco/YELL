@@ -284,10 +284,10 @@ static const uint8_t WHEEL_LVL[] = {
      73,  74,  70,  75,  67,  70,   /* FULL ORGAN, JAZZ PERC, GOSPEL, SOFT FLUTE, ROCK DRIVE, DUB ORGAN */
      70,  80,  68,  82,             /* SOFT KEYS, CHURCH, WAVE ORGAN, REED BASS */
 };
-static const uint8_t DRUM_LVL[] = {
-    101, 108, 104, 103, 103, 100,   /* SYNTH POP, ELECTROPUNK, POST PUNK, EBM FACTORY, DRUM-X, 909 CLUB */
-    100, 112, 102, 105, 103, 104,   /* 808 BOOM, LOFI DUST, INDUSTRIAL, ACOUSTIC, DUB ROOTS, TECHNO RAW */
-    105,                            /* BREAKS */
+static const uint8_t DRUM_LVL[] = {   /* (YELL 0.0.1) measured with each preset's own kit loaded (were with the start kit's) */
+    97, 103, 104, 103, 95, 89,      /* SYNTH POP, ELECTROPUNK, POST PUNK, EBM FACTORY, DRUM-X, 909 CLUB */
+    84, 112, 84, 104, 88, 88,       /* 808 BOOM, LOFI DUST, INDUSTRIAL, ACOUSTIC, DUB ROOTS, TECHNO RAW */
+    100,                            /* BREAKS */
 };
 static const uint8_t NOISE_LVL[] = {
     103, 108,  82,  80,  88, 112,   /* IND CLANG, WIND, RAIN, ARCADE, METAL, SEA */

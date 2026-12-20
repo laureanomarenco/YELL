@@ -600,7 +600,8 @@ static const preset_t DRUM_PRESETS[] = {                /* (0.7.2) one a factory
     {"SYNTH POP", {56, 64, 72, 62, 62, 0, 0, 8}, {0, 100, 127, 100}, 0, TAG(DRUM), FX(0, 0, 0, 22), PAT(12)},
     {"ELECTROPUNK", {70, 64, 84, 56, 76, 6, 0, 36}, {0, 100, 127, 100}, 0, TAG(DRUM), FX(14, 0, 0, 10), PAT(12)},
     {"POST PUNK", {54, 62, 62, 58, 66, 0, 0, 12}, {0, 100, 127, 100}, 0, TAG(DRUM), FX(0, 0, 14, 30), PAT(12)},
-    {"EBM FACTORY", {74, 66, 90, 64, 78, 16, 0, 44}, {0, 100, 127, 100}, 0, TAG(DRUM), FX(18, 0, 8, 20), PAT(12)},
+    {"EBM FACTORY", {74, 62, 72, 60, 70, 10, 0, 44}, {0, 100, 127, 100}, 0, TAG(DRUM), FX(18, 0, 8, 20), PAT(12)},   /* (YELL 0.0.1: TUNE TONE
+                                                                                    * NOISE FM ENV down: darker) */
     {"DRUM-X", DRUM_KIT_E, {0, 100, 127, 100}, 0, TAG(DRUM), FX(0, 0, 0, 20), PAT(12)},   /* (core.h: SAMPLE PERC's too) */
     {"909 CLUB", {60, 64, 76, 64, 64, 0, 0, 10}, {0, 100, 127, 100}, 0, TAG(DRUM), FX(0, 0, 0, 16), PAT(12)},
     {"808 BOOM", {58, 60, 56, 76, 60, 0, 0, 0}, {0, 100, 127, 100}, 0, TAG(DRUM), FX(0, 0, 0, 24), PAT(12)},

@@ -984,7 +984,7 @@ static int test_dxlay(void)
     ui_power_on();
     memcpy(dx_kit, DX_KIT_DEF, sizeof dx_kit);
     ok &= dxlay_hash(DV_SNARE, 0) == dxlay_hash(DV_SNARE, 0);
-    ok &= dxlay_hash(DV_SNARE, 12) != dxlay_hash(DV_SNARE, 0) && dxlay_hash(DV_BELL, 0x30) != dxlay_hash(DV_BELL, 0);
+    ok &= dxlay_hash(DV_SNARE, 12) != dxlay_hash(DV_SNARE, 0) && dxlay_hash(DV_RIM, 0x30) != dxlay_hash(DV_RIM, 0);   /* (YELL 0.0.1: BELL is noise only now) */
     ok &= dxlay_hash(DV_HATC, 15) != dxlay_hash(DV_HATC, 6);
     bad += check("DRUM LAYER / FEEDBK: each sound's, 0 as it was, more another sound", ok);
     memcpy(dx_lay, DX_LAY_DEF, sizeof dx_lay);

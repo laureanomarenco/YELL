@@ -4656,7 +4656,8 @@ async function getDescOrNull(s, i, d = dev) { try { return await getDesc(s, i, d
 const HP_ALL = [...new Set(Object.keys(HP_PAGES).flatMap(hpIds))];
 /* (YELL 1.6.0) a YELL with DLY2 (79 globals: G_D2TIME 71 .. G_D2SWP 78); its send in P_LN7 (90), a kit's BELL level */
 const P_DLY2 = 90;
-const yellDly2 = (d = dev) => !!(d && d.info && d.info.gcount >= 79 && /^JIANT v1\.\d/.test(d.info.version || ""));
+const yellDly2 = (d = dev) => !!(d && d.info && d.info.gcount >= 79 && d.gdesc && d.gdesc[75] && d.gdesc[75].label === "GRIT");   /* (its G_D2GRIT: the
+                                                    version restarts at v0.0.1, as old JIANTs' did) */
 async function rereadEngineDesc(d = dev) {
   assertSession(d);
   const pe0 = d.info.pe0;

@@ -101,6 +101,9 @@ static double lt_measure(uint32_t e, uint32_t pi, uint32_t lv)
         host_tracks_init();
         fx_stems = 1;
         host_preset(&trk[0], e, pi);
+        if (e == ENGI_DRUM)                             /* (YELL 0.0.1) the preset's own kit, as browsing loads it (ui.c
+                                                         * apply_preset: was the start kit for every kit) */
+            dx_kit_load(pi);
         trk[0].p[P_LEVEL] = (int16_t)lv;
         for (i = 1; i < NPART; i++) trk[i].p[P_LEVEL] = 0;
         lt_run(50);
