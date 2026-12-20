@@ -6,10 +6,13 @@
 # A restore replaces everything on the FM-1: make a fresh backup first and restore it after the tests.
 #
 #   python3 tools/kit_test_backup.py BASE.json OUT_DIR
+#   python3 tools/kit_test_backup.py --vacio BASE.json OUT_DIR    (an empty FM-1: YELL-proyecto-vacio.json, see below)
 #
 # Writes OUT_DIR/YELL-pruebas-kits.json (restore it with the web editor: BACKUP > RESTORE) and OUT_DIR/wav/ (each
 # section played by the firmware's code on the PC, 4 bars). Builds tests/kit_test_backup.c, which makes the sections
 # with the firmware's own code and checks them through the editor's restore into a simulated flash.
+# --vacio: every song empty, the current music what NEW PROJECT leaves (YELL's power-on sounds, no notes), the settings
+# and user presets of BASE kept: to start the FM-1 again from nothing.
 import base64
 import datetime
 import json
@@ -27,9 +30,12 @@ BASE_KEEP = (1, 6, 7, 8, 9)                            # settings, user presets,
 
 
 def main():
-    if len(sys.argv) != 3:
-        sys.exit(__doc__ or "usage: kit_test_backup.py BASE.json OUT_DIR")
-    base_path, out = sys.argv[1], sys.argv[2]
+    args = sys.argv[1:]
+    empty = "--vacio" in args
+    args = [a for a in args if a != "--vacio"]
+    if len(args) != 2:
+        sys.exit("usage: kit_test_backup.py [--vacio] BASE.json OUT_DIR")
+    base_path, out = args
     base = json.load(open(base_path))
     if base.get("format") != "felucca-backup" or base.get("version") != 1:
         sys.exit("%s is not a backup of the editor" % base_path)
@@ -54,7 +60,7 @@ def main():
                         "-I" + os.path.join(ROOT, "firmware/src"), "-I" + os.path.join(ROOT, "tests"), "-o", exe,
                         os.path.join(ROOT, "tests/kit_test_backup.c"), "-lm"], check=True)
         gdir = os.path.join(tmp, "out")
-        run = subprocess.run([exe, bdir, gdir], capture_output=True, text=True)
+        run = subprocess.run([exe, bdir, gdir] + (["empty"] if empty else []), capture_output=True, text=True)
         print(run.stdout, end="")
         if run.returncode:
             sys.exit(run.stderr or "the sections failed their checks")
@@ -67,8 +73,11 @@ def main():
         archive = {"format": "felucca-backup", "version": 1, "firmware": "JIANT " + ver,
                    "created": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z"),
                    "objects": objects}
-        path = os.path.join(out, "YELL-pruebas-kits.json")
+        path = os.path.join(out, "YELL-proyecto-vacio.json" if empty else "YELL-pruebas-kits.json")
         json.dump(archive, open(path, "w"), separators=(",", ":"))
+        if empty:
+            print("wrote", path)
+            return
         wav = os.path.join(out, "wav")
         shutil.rmtree(wav, ignore_errors=True)
         shutil.copytree(os.path.join(gdir, "wav"), wav)

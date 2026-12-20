@@ -73,10 +73,21 @@ Estas partes están hechas igual que si las hubieras grabado:
 
 Anotá lo que no te guste por parte y pista (por ejemplo, "EPUNK C: CLAP muy fino"). Con eso se corrigen los kits o los presets.
 
+## Proyecto vacío
+
+`YELL-proyecto-vacio.json` deja el FM-1 limpio, para empezar de cero:
+
+- Las **8 canciones quedan vacías**.
+- La música actual queda como después de **NEW PROJECT**: los sonidos de arranque de YELL (T1 DRUM-X POST PUNK, T2 HOOK BASS, T3 PUNK LEAD, T4 FACTORY PAD, T5 DARK GLASS, T6 IND CLANG), sin notas y sin nombre, a 120.
+- Los ajustes y los presets de usuario salen de tu backup del 18/12, igual que en el de pruebas.
+
+Se carga igual: primero **Save backup** de lo que tengas y después **Restore backup** con este archivo. También borra todo lo demás.
+
 ## Rehacerlo (para quien mantenga el repo)
 
 ```sh
 python3 tools/kit_test_backup.py <tu-backup.json> <carpeta-de-salida>
+python3 tools/kit_test_backup.py --vacio <tu-backup.json> <carpeta-de-salida>   # el proyecto vacío
 ```
 
 - Toma los ajustes y los presets de usuario del backup que le des. Conviene uno recién hecho.

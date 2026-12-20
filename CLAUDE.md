@@ -92,7 +92,7 @@ Instalar: `python3 tools/fm1_install.py build/felucca.fwsc` o el instalador web 
 | Compresor (FX > COMPRESS) | `fx.c` `track_comp`, `comp_curve`; `ui_lzfx.c` `fxg_comp`; `params.c` `COMP_DESC`; `tests/comp_test.c` |
 | Qué es cada uno de los 127 parámetros | `docs/PARAMETROS.md` |
 | ABOUT y créditos | `ui_menu.c` |
-| Backup de pruebas de oído (una canción por kit de YELL, partes A BASE, B FULL, C KIT, D BASS) | `tools/kit_test_backup.py <backup.json> <salida>` → `tests/kit_test_backup.c`; guía `docs/PRUEBAS-DE-OIDO.md`. El 2026-12-20 se dejó en el escritorio del dueño (`FactoryFM\pruebas-de-oido`) |
+| Backup de pruebas de oído (una canción por kit de YELL, partes A BASE, B FULL, C KIT, D BASS) | `tools/kit_test_backup.py <backup.json> <salida>` (con `--vacio`: el FM-1 limpio, las 8 canciones vacías y la música de NEW PROJECT) → `tests/kit_test_backup.c`; guía `docs/PRUEBAS-DE-OIDO.md`. El 2026-12-20 se dejó en el escritorio del dueño (`FactoryFM\pruebas-de-oido`) |
 | Leer / escribir el FM-1 en modo boot desde Windows (rescate) | `tools/fm1_uboot.py` (`lectura`, `escribir`, `restaurar`; PowerShell como administrador; necesita `wl82loader.bin`, ver su ayuda). Usado con éxito el 2026-12-11 en el FM-1 del dueño (chip `0xB36014`); su copia y los archivos están en `C:\Users\laure\FactoryFM-rescate` |
 
 ## Trampas que ya aparecieron (leer antes de tocar presets)

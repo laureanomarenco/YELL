@@ -10,7 +10,9 @@
  * Every section is built with the firmware's own code (ui.c apply_preset_to, eng_drum.c dx_kit_load, engines.c
  * preset_level, project.c project_capture / proj_pack), stored through the editor's backup PUT (editor_backup.c)
  * into a simulated flash and read back (LIST: the CRCs), then played (mix_block) into one WAV each.
- * Usage: kit_test_backup BASE_DIR OUT_DIR. BASE_DIR holds the raw objects 1, 6, 7, 8, 9 (settings, user presets) of
+ * (YELL) With "empty" after OUT_DIR: an empty FM-1 instead (every song empty; the current music what NEW PROJECT
+ * leaves: YELL's power-on sounds, no notes, no name), the settings and user presets kept as well.
+ * Usage: kit_test_backup BASE_DIR OUT_DIR [empty]. BASE_DIR holds the raw objects 1, 6, 7, 8, 9 (settings, user presets) of
  * the owner's own backup (tools/kit_test_backup.py writes them); OUT_DIR gets obj/<id>.bin (the 43 objects) and
  * wav/<song>_<section>.wav. The sounds are proposals: nobody has heard them (CLAUDE.md). */
 #define main hostsim_main
@@ -453,8 +455,9 @@ int main(int argc, char **argv)
     static song_index_t idx;
     static const char *const SEC[4] = {"A", "B", "C", "D"};
     char path[1024];
-    uint32_t i, s, k, fail = 0;
-    if (argc < 3) { fprintf(stderr, "usage: kit_test_backup BASE_DIR OUT_DIR\n"); return 2; }
+    uint32_t i, s, k, fail = 0, ns;
+    if (argc < 3) { fprintf(stderr, "usage: kit_test_backup BASE_DIR OUT_DIR [empty]\n"); return 2; }
+    ns = argc > 3 && !strcmp(argv[3], "empty") ? 0u : 4u;   /* the songs made */
     for (i = 0; i < NOBJ; i++) obj_id[i] = ED_BK_IDS[i];
     for (i = 0; i < 5u; i++) load_base(argv[1], (uint32_t[]){1, 6, 7, 8, 9}[i]);
     if (!obj_len[obj_ix(1)]) { fprintf(stderr, "the base has no settings (object 1)\n"); return 1; }
@@ -463,7 +466,15 @@ int main(int argc, char **argv)
     panel = PANEL_DEFAULT;
     settings_init();
     host_tracks_init();
-    for (s = 0; s < 4u; s++)
+    if (!ns) {                                       /* empty: the current music as NEW PROJECT leaves it */
+        system_init();
+        for (i = 0; i < NTRK; i++) trk[i].engine = trk[i].eng_req;
+        project_capture(&q);
+        if (!proj_pack(&st, &q)) { fprintf(stderr, "NEW PROJECT: does not fit\n"); return 1; }
+        obj_len[obj_ix(0)] = sizeof st;
+        memcpy(obj[obj_ix(0)], &st, sizeof st);
+    }
+    for (s = 0; s < ns; s++)
         for (k = 0; k < 4u; k++) {
             int o = obj_ix(ED_BK_SONG + s * 4u + k);
             build(s, k);
@@ -479,7 +490,7 @@ int main(int argc, char **argv)
     idx.version = 2;
     for (s = 0; s < NSONG; s++) {
         chain_defaults(&idx.rows[s]);
-        if (s < 4u) {
+        if (s < ns) {
             idx.rows[s].count = 4;
             for (k = 0; k < 4u; k++) { idx.rows[s].row[k].slot = (uint8_t)k; idx.rows[s].row[k].bars = 4; }
             SONG_END(&idx.rows[s]) = SONG_FOREVER;
@@ -512,7 +523,24 @@ int main(int argc, char **argv)
         snprintf(path, sizeof path, "%s/obj/%u.bin", argv[2], obj_id[i]);
         write_file(path, obj[i], obj_len[i]);
     }
-    for (s = 0; s < 4u; s++)
+    if (!ns) {                                       /* the current music read back: six sounds, no notes, no name */
+        uint32_t notes = 0;
+        if (!proj_import(&q, obj[obj_ix(0)], (int)obj_len[obj_ix(0)])) { printf("NEW PROJECT: import FAIL\n"); fail++; }
+        printf("empty FM-1: current music '%.12s' BPM %d |", q.name, q.g[G_BPM]);
+        for (i = 0; i < NTRK; i++) {
+            const engine_t *e = ENGINES[q.t[i].engine % NENGINES];
+            for (k = 0; k < NSTEP; k++) notes += q.t[i].step[k].n + q.t[i].step[k].hit;
+            printf(" T%u %s %s LEVEL %d |", i + 1u, e->name, e->presets[q.t[i].preset % e->npresets].name, q.t[i].p[P_LEVEL]);
+        }
+        printf(" notes %u\n", notes);
+        if (notes || q.name[0]) { printf("NEW PROJECT not empty FAIL\n"); fail++; }
+        for (i = 2; i < NOBJ; i++)
+            if (obj_id[i] != 6u && obj_id[i] != 7u && obj_id[i] != 8u && obj_id[i] != 9u && obj_id[i] != 10u && obj_len[i]) {
+                printf("object %u not empty FAIL\n", obj_id[i]);
+                fail++;
+            }
+    }
+    for (s = 0; s < ns; s++)
         for (k = 0; k < 4u; k++) {
             int o = obj_ix(ED_BK_SONG + s * 4u + k);
             uint32_t starts[NTRK], most[NTRK];
