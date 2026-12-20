@@ -321,7 +321,7 @@ static void graph_arp(const track_t *t)
     static const uint8_t TRI[3] = {0, 4, 7};
     const char *u = "";
     char b[40], v[12];
-    uint32_t i, md = (uint32_t)t->p[P_AMODE], oc = (uint32_t)clamp(t->p[P_AOCT], 1, 4), n = 3u * oc;
+    uint32_t i, md = (uint32_t)t->p[P_AMODE], oc = (uint32_t)clamp(t->p[P_AOCT], 1, 4), n = 3u * oc, h;
     param_format(&TP[P_AMODE], t->p[P_AMODE], b, &u);
     str_cpy(b + str_len(b), " \xB7 ", 40 - str_len(b));
     param_format(&TP[P_ARATE], t->p[P_ARATE], v, &u);
@@ -329,18 +329,29 @@ static void graph_arp(const track_t *t)
     str_cpy(b + str_len(b), " \xB7 OCT ", 40 - str_len(b));
     fmt_int(b + str_len(b), (int32_t)oc);
     ed_cap(10, 6, b, T_TEXT);
-    param_format(&TP[P_AORDER], t->p[P_AORDER], b, &u);
+    str_cpy(b, ARP_ORD(t) ? "PLAY" : "NOTE", 40);           /* (YELL 0.0.2) RHYTHM in full: the order, the rhythm */
+    if (ARP_RHY(t)) {
+        str_cpy(b + str_len(b), " \xB7 ", 40 - str_len(b));
+        str_cpy(b + str_len(b), N_ORDER[2u * ARP_RHY(t)], 40 - str_len(b));
+    }
     cv_text_r(228, 6 - AF_X_CAP_Y, &AF_X, b, T_DIM, T_SURF);
     if (!md) {
         cv_text_in(4, 56 - AF_M_CAP_Y, 232, &AF_M, "ARP OFF", T_MID, T_SURF);
         cv_text_in(4, 76 - AF_X_CAP_Y, 232, &AF_X, "KEYS PLAY STRAIGHT", T_DIM, T_SURF);
         return;
     }
-    for (i = 0; i < 16u; i++) {                         /* the pattern over a triad, OCT octaves */
-        uint32_t pp = n > 1u ? 2u * n - 2u : 1u, j = i % pp;
-        uint32_t k = md == 2u ? n - 1u - i % n : md == 3u ? (j < n ? j : pp - j) : md == 4u ? (i * 2654435761u >> 16) % n :
-                     md == 6u ? i / 2u % n : i % n;
-        int32_t semi = TRI[k % 3u] + 12 * (int32_t)(k / 3u), x = 10 + (int32_t)i * 14 + (i & 1u ? t->p[P_ASWING] * 6 / 127 : 0);
+    for (i = 0, h = 0; i < 16u; i++) {                  /* the pattern over a triad, OCT octaves */
+        uint32_t pp = n > 1u ? 2u * n - 2u : 1u, j, k;
+        int32_t semi, x = 10 + (int32_t)i * 14 + (i & 1u ? t->p[P_ASWING] * 6 / 127 : 0);
+        if (!arp_rhy_hit(ARP_RHY(t), i)) {              /* (YELL 0.0.2) RHYTHM: a rest, a dot on the line; the notes wait */
+            cv_rect(x + 3, 120, 3, 2, T_RAISE);
+            continue;
+        }
+        j = h % pp;
+        k = md == 2u ? n - 1u - h % n : md == 3u ? (j < n ? j : pp - j) : md == 4u ? (h * 2654435761u >> 16) % n :
+            md == 6u ? h / 2u % n : h % n;
+        h++;
+        semi = TRI[k % 3u] + 12 * (int32_t)(k / 3u);
         int32_t w = 2 + t->p[P_AGATE] * 10 / 127, y = 118 - semi * 2;
         uint32_t on = (i * 40503u >> 8) % 100u < (uint32_t)t->p[P_APROB] * 100u / 127u;
         cv_rect(x, y, w, 4, on ? (settings.palette == UI_JIANT_INDEX ? heat_col(80 + semi * 4) : T_THEME) : T_RAISE);

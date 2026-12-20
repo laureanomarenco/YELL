@@ -123,7 +123,7 @@ static const icon_map_t ICON_MAP[] = {
     {"FADE", ICON_FADE}, {"AMP", ICON_LEVEL},
     /* arp, scale, pattern */
     {"MODE", ICON_ARP}, {"OCT", ICON_OCTAVE}, {"GATE", ICON_GATE}, {"SWING", ICON_SWING},
-    {"PROB", ICON_PROB}, {"HOLD", ICON_HOLD}, {"ORDER", ICON_ORDER}, {"ROOT", ICON_PITCH},
+    {"PROB", ICON_PROB}, {"HOLD", ICON_HOLD}, {"ORDER", ICON_ORDER}, {"RHYTHM", ICON_ORDER}, {"ROOT", ICON_PITCH},
     {"SCALE", ICON_SCALE}, {"QUANT", ICON_QUANTIZE}, {"TRANS", ICON_TRANSPOSE}, {"LEN", ICON_LENGTH},
     {"DIV", ICON_DIVISION}, {"VOIC", ICON_OCTAVE},   /* (CHRD: below, PHYS's) */
     /* fx sends, voice */

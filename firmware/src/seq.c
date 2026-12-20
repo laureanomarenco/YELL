@@ -355,6 +355,7 @@ static void arp_add(track_t *t, uint32_t note)
     if (t->nheld == 1u) {
         t->arp_pos = 0xFFFFFFF;                     /* fire on this block */
         t->arp_idx = 0xFFFFFFFFu;
+        t->arp_rs = 0;                              /* (YELL 0.0.2) RHYTHM from its first step */
     }
 }
 
@@ -521,7 +522,7 @@ static int click_wanted(void)                  /* CLICK REC: while a track is ar
 }
 static void arp_step(track_t *t, uint32_t n, uint32_t gate_n)
 {
-    uint32_t period, cnt, list[64], len = 0, i, j, o;
+    uint32_t period, cnt, list[64], len = 0, i, j, o, rhy = ARP_RHY(t), par;
     int32_t sw;
     if (t->arp_note) {
         if (t->arp_off <= gate_n)
@@ -537,14 +538,20 @@ static void arp_step(track_t *t, uint32_t n, uint32_t gate_n)
     period = div_samples((uint32_t)t->p[P_ARATE]);
     sw = t->p[P_ASWING] * (int32_t)period / 250;
     t->arp_pos += n;
-    if (t->arp_pos < period + (uint32_t)((t->arp_idx & 1u) ? sw : -sw) && t->arp_pos != 0xFFFFFFF + n)
+    par = rhy ? t->arp_rs - 1u : t->arp_idx;        /* (YELL 0.0.2: SWING on the steps, rests counted) */
+    if (t->arp_pos < period + (uint32_t)((par & 1u) ? sw : -sw) && t->arp_pos != 0xFFFFFFF + n)
         return;
     t->arp_pos = 0;
+    if (rhy && !arp_rhy_hit(rhy, t->arp_rs++)) {    /* (YELL 0.0.2) RHYTHM: a rest, the note list where it is */
+        if (t->arp_note)
+            arp_off(t);
+        return;
+    }
     /* build the note list: held notes (sorted or as played) over OCT octaves */
     for (i = 0; i < t->nheld; i++)
         list[i] = t->held[i];
     cnt = t->nheld;
-    if (!t->p[P_AORDER])
+    if (!ARP_ORD(t))                                /* (YELL 0.0.2: bit 0 of RHYTHM) */
         for (i = 1; i < cnt; i++)
             for (j = i; j > 0 && list[j - 1] > list[j]; j--) {
                 uint32_t x = list[j];

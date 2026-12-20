@@ -631,6 +631,20 @@ _Static_assert(sizeof(motion_store_t) == 260u, "motion disk layout");
 /* (YELL) the tracks' other takes (SIDES), packed: trk_side.c */
 #define TRK_ALT_MAX 2048u
 typedef struct { uint16_t len; uint8_t on, has; uint8_t b[TRK_ALT_MAX]; } trk_alt_t;
+/* (YELL 0.0.2) ARP 2 > RHYTHM (P_AORDER): bit 0 the ORDER (NOTE: low to high, PLAY: as played), bits 1..3 the rhythm,
+ * the arp's steps that play (X) and rest (.), from the first key held: none (every step, as before; 0 and 1 are what
+ * every project and preset before it holds), X.XX, X.X., XX.X, X..X, XXX., X..., 3-3-2 (X..X..X.). A rest plays
+ * nothing and the note list stays where it is: the next hit plays the note the rest would have (seq.c arp_step) */
+#define ARP_NRHY 8u
+#define ARP_ORD(t) ((uint32_t)(t)->p[P_AORDER] & 1u)
+#define ARP_RHY(t) (((uint32_t)(t)->p[P_AORDER] >> 1) % ARP_NRHY)
+static const uint8_t ARP_RHY_MASK[ARP_NRHY] = {0x01, 0x0D, 0x05, 0x0B, 0x09, 0x07, 0x01, 0x49};   /* bit k: step k plays */
+static const uint8_t ARP_RHY_LEN[ARP_NRHY] = {1, 4, 4, 4, 4, 4, 4, 8};
+static uint32_t arp_rhy_hit(uint32_t r, uint32_t step)
+{
+    r %= ARP_NRHY;
+    return (ARP_RHY_MASK[r] >> (step % ARP_RHY_LEN[r])) & 1u;
+}
 #define CHAIN_ROWS 16u
 typedef struct { uint8_t slot, bars; } chain_row_t;   /* a song row: section A..D (a project slot), 1..CHAIN_BARS bars */
 #define CHAIN_BARS 64u
@@ -661,6 +675,7 @@ typedef struct track {
     uint8_t arp_note;            /* sounding arp note, 0 = none */
     uint8_t arp_walk;            /* WALK: the place in the note list it stands on */
     uint8_t arp_ch[3];           /* CHORD: the other notes sounding with arp_note, 0 = none */
+    uint8_t arp_rs;              /* (YELL 0.0.2) RHYTHM: the arp steps since the first key (hits and rests; in a padding byte) */
     uint32_t arp_off;            /* q8 sample time of its note-off */
     /* sequencer */
     step_t step[NSTEP];

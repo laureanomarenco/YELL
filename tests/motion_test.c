@@ -431,6 +431,47 @@ static int arp_new_modes(void)
     arp_fresh(t, AM_OFF, 1, CEG, 0);
     return bad;
 }
+/* (YELL 0.0.2) ARP 2 > RHYTHM: the ORDER in bit 0 (0 NOTE and 1 PLAY as before), a rhythm of hits and rests in bits 1..3;
+ * a rest plays nothing and the note list waits; the rhythm starts again with the first key */
+static int arp_rhythm(void)
+{
+    static const uint8_t A1[1] = {33}, CEG[3] = {60, 64, 67}, GCE[3] = {67, 60, 64};
+    int bad = 0, ok;
+    uint32_t i;
+    track_t *t;
+    ui_power_on();
+    t = &trk[0];
+    ok = TP[P_AORDER].max == 15 && str_eq(TP[P_AORDER].label, "RHYTHM") && str_eq(TP[P_AORDER].names[0], "NOTE") &&
+         str_eq(TP[P_AORDER].names[1], "PLAY") && str_eq(TP[P_AORDER].names[2], "X.XX") && str_eq(TP[P_AORDER].names[3], "PX.XX") && str_eq(TP[P_AORDER].names[15], "P332");
+    for (i = 0; i <= 15u; i++)
+        ok &= strlen(TP[P_AORDER].names[i]) <= 5u;
+    bad += check("RHYTHM: NOTE and PLAY keep 0 and 1, then each rhythm, P before it in PLAY order (<= 5 chars: a card)", ok);
+    ok = param_turn(&TP[P_AORDER], 0, 1) == 2 && param_turn(&TP[P_AORDER], 14, 1) == 1 && param_turn(&TP[P_AORDER], 1, -1) == 14 &&
+         param_turn(&TP[P_AORDER], 15, 1) == 15;
+    bad += check("RHYTHM's knob: every rhythm in NOTE order, then in PLAY order", ok);
+    t->p[P_AORDER] = 2;                                /* X.XX: a bass over two octaves, note, rest, note, note */
+    arp_fresh(t, AM_UP, 2, A1, 1);
+    ok = arp_plays(t, (const uint8_t[]){33, 0, 45, 33, 45, 0, 33, 45}, 8);
+    bad += check("RHYTHM X.XX: A1 . A2 A1 | A2 . A1 A2 (a rest: nothing, the notes wait)", ok);
+    t->p[P_AORDER] = 3;                                /* PX.XX: as played */
+    arp_fresh(t, AM_UP, 1, GCE, 3);
+    ok = arp_plays(t, (const uint8_t[]){67, 0, 60, 64, 67, 0, 60, 64}, 8);
+    t->p[P_AORDER] = 14;                               /* 3-3-2 */
+    arp_fresh(t, AM_UP, 1, CEG, 3);
+    ok &= arp_plays(t, (const uint8_t[]){60, 0, 0, 64, 0, 0, 67, 0, 60}, 9);
+    bad += check("RHYTHM PX.XX: G . C E as played; 3-3-2: C . . E . . G . C", ok);
+    t->p[P_AORDER] = 2;
+    arp_fresh(t, AM_UP, 2, A1, 1);
+    ok = arp_plays(t, (const uint8_t[]){33, 0, 45}, 3);
+    arp_fresh(t, AM_UP, 2, A1, 1);                     /* let go and a key again: from its first step */
+    ok &= arp_plays(t, (const uint8_t[]){33, 0, 45, 33}, 4);
+    t->p[P_AORDER] = 0;                                /* NOTE: every step, as before */
+    arp_fresh(t, AM_UP, 2, A1, 1);
+    ok &= arp_plays(t, (const uint8_t[]){33, 45, 33, 45}, 4);
+    bad += check("RHYTHM starts again with the first key; NOTE without a rhythm plays every step", ok);
+    arp_fresh(t, AM_OFF, 1, CEG, 0);
+    return bad;
+}
 /* ------------------------------------------------ 1.1 parameter locks --- */
 /* the transport on to the next step of t (its seq_idx changes) */
 static void lock_next(track_t *t)
@@ -879,7 +920,7 @@ static int seq_shift(void)
 int main(void)
 {
     int bad = motion_recording() + motion_capacity() + probability_playback() + compact_project() + fun7_89() + loads_and_song() + repeat_mode();
-    bad += arp_new_modes() + seq_shift() + song_scenes();
+    bad += arp_new_modes() + arp_rhythm() + seq_shift() + song_scenes();
     bad += lock_playback() + lock_edit() + lock_project() + lock_ui() + lock_undo() + auto_list();
     printf("%s\n", bad ? "MOTION TEST FAILED" : "motion/chance/compact storage tests passed"); return bad != 0;
 }

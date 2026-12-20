@@ -46,7 +46,7 @@ Cómo leer la tabla:
 | 21 | `P_ASWING` | ARP: swing | ARP > ARP 2 |  |
 | 22 | `P_APROB` | ARP: probabilidad | ARP > ARP 2 |  |
 | 23 | `P_AHOLD` | ARP: hold | ARP > ARP 2 |  |
-| 24 | `P_AORDER` | ARP: orden | ARP > ARP 2 |  |
+| 24 | `P_AORDER` | ARP: RHYTHM (bit 0: el orden NOTE / PLAY; bits 1..3: el ritmo, YELL 0.0.2) | ARP > ARP 2 | 0 y 1 como antes |
 | 25 | `P_ROOT` | ESCALA: tónica | SCL > SCL |  |
 | 26 | `P_SCALE` | ESCALA: tipo | SCL > SCL |  |
 | 27 | `P_QUANT` | ESCALA: cuantizado | SCL > SCL |  |

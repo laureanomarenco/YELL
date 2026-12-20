@@ -244,7 +244,7 @@ pages: {
   "LFO/MOD": ["SLOT", "SRC", "DEST", "AMT"], "LFO/LFO": ["RATE", "WAVE", "MODE", "FADE"], "LFO/LFO 2": ["PHASE", "—", "—", "—"], "LFO/LFO DEST": ["PITCH", "FILTER", "SHAPE", "AMP"],
   "LFO/MSEQ": ["STEP", "LEVEL", "LEN", "SLEW"], "LFO/MSEQ 2": ["DIV", "—", "—", "—"],
   "SCL/SCL": ["ROOT", "SCALE", "QUANT", "ALL TR"], "SCL/CHORD": ["CHORD", "VOICING", "STRUM", "—"],
-  "ARP/ARP": ["MODE", "RATE", "OCT", "GATE"], "ARP/ARP 2": ["SWING", "PROB", "HOLD", "ORDER"],
+  "ARP/ARP": ["MODE", "RATE", "OCT", "GATE"], "ARP/ARP 2": ["SWING", "PROB", "HOLD", "RHYTHM"],
   "SAVE/USER": ["SLOT", "LOAD", "ERASE", "SAVE"], "SAVE/PRESETS": ["No.", "ENG", "FAV", "LIST"], "SAVE/SECTIONS": ["SECT", "NAME", "LOAD", "SAVE"],
   "SAVE/ARRANGE": ["ROW", "SECT", "BARS", "SCENE"], "SAVE/PROJECTS": ["PROJECT", "SECT", "LOAD", "SAVE"], "SAVE/TOOLS": ["(la lista)", "", "", ""]
 },
@@ -445,7 +445,7 @@ commands: [
   {s: "scl", k: "SCL", shot: 'key_chord', t: ["Acordes con una tecla (CHORD)", "Chords from one key (CHORD)"],
    d: ["SCL › CHORD: CHORD (TRIAD, 7TH, ADD9, SUS2, SUS4 en la escala, o MAJ MIN 7 MAJ7 MIN7 POWER), VOICING (CLOSE, LEAD, OPEN, +BASS), STRUM. Se graba en el paso.", "SCL › CHORD: CHORD (TRIAD, 7TH, ADD9, SUS2, SUS4 in the scale, or MAJ MIN 7 MAJ7 MIN7 POWER), VOICING (CLOSE, LEAD, OPEN, +BASS), STRUM. It records into the step."]},
   {s: "scl", k: "ARP", shot: 'key_arp', t: ["Arpegiador", "Arpeggiator"],
-   d: ["ARP: MODE (UP DN UPDN RND … CHORD, TRNS), RATE, OCT, GATE. ARP 2: SWING, PROB, HOLD, ORDER. TRNS: las teclas transponen la secuencia. MODE OFF + HOLD ON: las notas quedan sonando.", "ARP: MODE (UP DN UPDN RND … CHORD, TRNS), RATE, OCT, GATE. ARP 2: SWING, PROB, HOLD, ORDER. TRNS: the keys transpose the sequence. MODE OFF + HOLD ON: notes keep sounding."]},
+   d: ["ARP: MODE (UP DN UPDN RND … CHORD, TRNS), RATE, OCT, GATE. ARP 2: SWING, PROB, HOLD, RHYTHM (NOTE y PLAY: el orden, como antes; X.XX, X.X. … 3-3-2: el ritmo, X suena y . es pausa; con P adelante, en el orden en que tocaste). TRNS: las teclas transponen la secuencia. MODE OFF + HOLD ON: las notas quedan sonando.", "ARP: MODE (UP DN UPDN RND … CHORD, TRNS), RATE, OCT, GATE. ARP 2: SWING, PROB, HOLD, RHYTHM (NOTE and PLAY: the order, as before; X.XX, X.X. … 3-3-2: the rhythm, X plays and . rests; with P before it, in the order played). TRNS: the keys transpose the sequence. MODE OFF + HOLD ON: notes keep sounding."]},
 
   // ENV / LFO / MOD
   {s: "mod", k: "ENV", shot: 'env', t: ["Envolvente (ENV)", "Envelope (ENV)"],
@@ -604,6 +604,8 @@ recipes: [
 
 // ------------------------------------------------------------------------------------------- what's new: (YELL) YELL's versions, then JIANT FM's (README's changelog, digested)
 news: [
+  {v: "YELL 0.0.2", items: [
+    ["Ritmo del arpegiador: ARP › ARP 2 › RHYTHM (la perilla que era ORDER). Además del orden de las notas (NOTE: de grave a agudo, PLAY: como las tocaste) elige qué pasos del arpegio suenan (X) y cuáles son pausa (.): X.XX, X.X., XX.X, X..X, XXX., X... y 3-3-2 (X..X..X.); con P adelante (PX.XX … P332), en el orden en que tocaste. El ritmo arranca con la primera tecla y en una pausa las notas esperan: con X.XX y un bajo en dos octavas suena nota, pausa, nota, nota. NOTE y PLAY sin ritmo son como antes; los proyectos y presets de antes no cambian.", "The arpeggiator's rhythm: ARP › ARP 2 › RHYTHM (the knob that was ORDER). Besides the notes' order (NOTE: low to high, PLAY: as played) it picks which arp steps play (X) and which rest (.): X.XX, X.X., XX.X, X..X, XXX., X... and 3-3-2 (X..X..X.); with P before it (PX.XX … P332), in the order played. The rhythm starts with the first key and on a rest the notes wait: X.XX on a two-octave bass plays note, rest, note, note. NOTE and PLAY without a rhythm are as before; earlier projects and presets do not change."]]},
   {v: "YELL 0.0.1", items: [
     ["La numeración empieza de nuevo en 0.0.1 (la anterior era la 1.6.0).", "Version numbers start again at 0.0.1 (the previous one was 1.6.0)."],
     ["Kits de batería de YELL revisados, tecla por tecla. ELECTROPUNK y EBM FACTORY: la caja y el aplauso eran un siseo agudo; ahora tienen cuerpo. EBM: el bombo más grave y oscuro (antes un golpe afinado) y el tom un tom con borde metálico (antes un clang). POST PUNK y SYNTH POP: los hats más arriba, fuera de la zona de las guitarras distorsionadas y las voces. Los cuatro: el plato (BELL) es un golpe de aire, como el ruido WIND, con algo de reverb. Los proyectos guardados no cambian: guardan su kit.", "YELL's drum kits checked key by key. ELECTROPUNK and EBM FACTORY: the snare and the clap were a high hiss; now they have a body. EBM: the kick lower and darker (was a tuned boom) and the tom a tom with a metal edge (was a clang). POST PUNK and SYNTH POP: the hats higher, out of the distorted guitars' and the voices' range. All four: the cymbal (BELL) is an air hit, like the WIND noise, with some reverb. Saved projects do not change: they keep their kit."],
