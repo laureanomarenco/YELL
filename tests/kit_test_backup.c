@@ -1,0 +1,532 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments
+ * Portions Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant) */
+/* (YELL) A listening-test archive for the FM-1: one song (LIBRARY) per YELL kit (SYNTH POP, ELECTROPUNK, POST PUNK,
+ * EBM FACTORY), four sections each with the same plan (docs/PRUEBAS-DE-OIDO.md):
+ *   A BASE  KICK + SNARE, the bass without ARP, T4 with CHORD, T5 with ARP (and CHORD)
+ *   B FULL  the whole kit in a groove, the bass with ARP, T3 lead, T4 the same as A without CHORD, T5, T6
+ *   C KIT   the drums alone: each of the 8 sounds on its own, half a bar each, in order (the 4th hit accented)
+ *   D BASS  the bass alone: bars 1-2 without ARP (T2), bars 3-4 the same sound with ARP (T3)
+ * Every section is built with the firmware's own code (ui.c apply_preset_to, eng_drum.c dx_kit_load, engines.c
+ * preset_level, project.c project_capture / proj_pack), stored through the editor's backup PUT (editor_backup.c)
+ * into a simulated flash and read back (LIST: the CRCs), then played (mix_block) into one WAV each.
+ * Usage: kit_test_backup BASE_DIR OUT_DIR. BASE_DIR holds the raw objects 1, 6, 7, 8, 9 (settings, user presets) of
+ * the owner's own backup (tools/kit_test_backup.py writes them); OUT_DIR gets obj/<id>.bin (the 43 objects) and
+ * wav/<song>_<section>.wav. The sounds are proposals: nobody has heard them (CLAUDE.md). */
+#define main hostsim_main
+#include "hostsim.c"
+#undef main
+
+static int32_t fm1_enc_take(uint32_t e) { (void)e; return 0; }
+static void fm1_irq_off(void) {}
+static void fm1_irq_on(void) {}
+static void lcd_sync(void) {}
+static void lcd_power(uint32_t s) { (void)s; }
+static void lcd_wake_now(void) {}
+static void lcd_blit(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint16_t *p)
+{ (void)x; (void)y; (void)w; (void)h; (void)p; }
+#define FELUCCA_FLASH 1
+#include "../firmware/src/gfx.c"
+#include "../firmware/src/panel.c"
+#include "../firmware/src/ui.c"
+static void panel_setup(void) {}
+
+static uint8_t nor[0x100000], flash_ok = 1;
+static int st_read(uint32_t off, void *dst, uint32_t n) { memcpy(dst, nor + off, n); return 0; }
+static int st_erase(uint32_t off) { memset(nor + off, 0xFF, 4096); return 0; }
+static int st_prog(uint32_t off, const void *src, uint32_t n) { memcpy(nor + off, src, n); return 0; }
+static uint32_t irq_save(void) { return 0; }
+static void irq_restore(uint32_t f) { (void)f; }
+static uint32_t fl_jedec_ram(void) { return 0; }
+static void fl_plain_window_init(void) {}
+#define FL_FAR(fn) (fn)
+#include "../firmware/src/storage.c"
+static void live_return(uint32_t m) { (void)m; }   /* (ui_live.c: no LIVE modifier here; system_init calls it) */
+#include "../firmware/src/upreset.c"
+#include "../firmware/src/project.c"
+
+enum { ED_BACKUP_LIST = 65, ED_BACKUP_GET, ED_BACKUP_PUT };
+static uint8_t rep[4096];
+static uint32_t rep_n;
+static void ed_b(uint32_t v) { if (rep_n < sizeof rep) rep[rep_n++] = (uint8_t)(v & 127u); }
+static uint32_t ed_unpack7(const uint8_t *a, uint32_t na, uint8_t *out, uint32_t max)
+{
+    uint32_t n = 0;
+    while (na && n < max) {
+        uint32_t m = *a++, j;
+        na--;
+        uint32_t k = na > 7u ? 7u : na;
+        if (!k || n + k > max || (m >> k))
+            return 0;
+        for (j = 0; j < k; j++, na--)
+            out[n++] = (uint8_t)(*a++ | ((m >> j) & 1u) << 7);
+    }
+    return na ? 0u : n;
+}
+static uint8_t ed_smp_buf[512] __attribute__((aligned(4)));
+static void fm1_wdt_feed(void) {}
+static int ed_flash_stop(void) { return transport_busy(); }
+#include "../firmware/src/editor_backup.c"
+
+/* ------------------------------------------------------------ the plan --- */
+enum { K = 1, S = 2, C = 4, HC = 8, HO = 16, T = 32, R = 64, B = 128 };   /* DRUM-X lanes (eng_drum.c) */
+typedef struct {
+    const char *tag;            /* the sections' names: "<tag> A BASE" .. (12 characters at most) */
+    uint8_t kit, bpm;           /* DRUM preset (= DX_KITS) */
+    uint8_t bass, lead, chord_e, chord_p, arp_e, arp_p, col_e, col_p;   /* T2 ANALOG, T3 ANALOG; T4 T5 T6 engine, preset */
+    uint8_t bass_rate;          /* the bass ARP's RATE (N_DIV: 1 1/8, 2 1/16) */
+    int8_t lead_oct;            /* T3's melody moved by octaves */
+    uint8_t bass_line, chord_rh, col_rh;   /* rhythms, below */
+    uint8_t roots[4];           /* each bar's chord, the key's notes (A minor) */
+} genre_t;
+enum { BL_8THS, BL_HOOK, BL_16THS };                /* the bass without ARP */
+enum { CR_OFFBEAT, CR_PUSH, CR_HOLD, CR_DOTTED };   /* T4 */
+enum { CO_HOLD, CO_8THS, CO_HITS };                 /* T6 */
+#define A_ 57
+#define F_ 53
+#define C_ 60
+#define G_ 55
+static const genre_t G[4] = {
+    {"SPOP", 0, 118, 0, 2, ENGI_ANALOG, 3, ENGI_ANALOG, 36, ENGI_PHASE, 13, 2, 0, BL_8THS, CR_OFFBEAT, CO_HOLD,
+     {A_, F_, C_, G_}},          /* POP BASS, POP LEAD, POP STAB, ARP PLUCK, GLASS PAD (PHASE) */
+    {"EPUNK", 1, 132, 4, 6, ENGI_ANALOG, 7, ENGI_LOFI, 13, ENGI_ANALOG, 41, 2, 0, BL_8THS, CR_PUSH, CO_8THS,
+     {A_, F_, C_, G_}},          /* PUNK BASS, PUNK LEAD, PUNK STAB, GB ARP (LOFI), PUNK GTR */
+    {"PPUNK", 2, 126, 9, 42, ENGI_ANALOG, 15, ENGI_ANALOG, 24, ENGI_PHASE, 3, 1, -1, BL_HOOK, CR_HOLD, CO_HOLD,
+     {A_, F_, C_, G_}},          /* the owner's references: HOOK BASS, POST GTR, FACTORY PAD, PLUCK, DARK GLASS */
+    {"EBM", 3, 120, 12, 14, ENGI_PHASE, 14, ENGI_PHASE, 7, ENGI_NOISE, 0, 2, -1, BL_16THS, CR_DOTTED, CO_HITS,
+     {A_, A_, F_, G_}},          /* EBM BASS, IND SIREN, DIGI STAB, RESO, IND CLANG */
+};
+
+/* the genre's groove, bar b (0..3), step s (0..15): the lanes hit */
+static uint32_t groove(uint32_t g, uint32_t b, uint32_t s)
+{
+    uint32_t h = 0;
+    switch (g) {
+    case 0:                                          /* SYNTH POP: four on the floor, 8th hats, an open one on the 4's and */
+        if (s % 4u == 0u) h |= K;
+        if (s == 4u || s == 12u) h |= S;
+        if (s == 12u) h |= C;
+        if (s % 2u == 0u && s != 14u) h |= HC;
+        if (s == 14u && b < 3u) h |= HO;
+        if (b == 3u && s >= 12u) h |= T;            /* a tom fill closes the 4 bars */
+        if (s == 7u && b % 2u) h |= R;
+        if (b == 0u && s == 0u) h |= B;
+        break;
+    case 1:                                          /* ELECTROPUNK: driving, 16th hats, clap on the snare */
+        if (s % 4u == 0u || s == 10u) h |= K;
+        if (s == 4u || s == 12u) h |= S | C;
+        if (s % 4u == 2u) h |= HO;
+        else if (s % 2u) h |= HC;
+        if (b == 3u && s >= 13u) h = (h & ~(uint32_t)(HC | HO)) | T;
+        if ((b == 1u && s == 15u) || (b == 2u && s == 7u)) h |= R;
+        if ((b == 0u || b == 2u) && s == 0u) h |= B;
+        break;
+    case 2:                                          /* POST PUNK: floor toms on the off-beats, rim, sparse kick */
+        if (s == 0u || s == 8u || (s == 10u && b % 2u)) h |= K;
+        if (s == 4u || s == 12u) h |= S;
+        if (s == 6u || s == 14u || (b == 3u && (s == 13u || s == 15u))) h |= T;
+        if (s % 2u == 0u) h |= (s == 10u && b % 2u) ? HO : HC;
+        if (b == 3u && (s == 4u || s == 12u)) h |= C;
+        if ((s == 3u || s == 11u) && b % 2u == 0u) h |= R;
+        if (b == 0u && s == 0u) h |= B;
+        break;
+    default:                                         /* EBM: four on the floor, off-beat hats, ticks, metal (T6) */
+        if (s % 4u == 0u) h |= K;
+        if (s == 4u || s == 12u) h |= S;
+        if (s == 12u) h |= C;
+        if (s % 4u == 2u) h |= (b == 3u && s == 14u) ? HO : HC;
+        if ((b == 1u && s == 15u) || (b == 3u && s == 13u)) h |= T;
+        if (s == 7u || s == 15u) h |= R;
+        if ((b == 0u || b == 2u) && s == 0u) h |= B;
+        break;
+    }
+    return h;
+}
+
+static void notes_at(track_t *t, uint32_t at, uint32_t len, const uint8_t *notes, uint32_t n)
+{
+    uint32_t i, k;
+    for (i = 0; i < len && at + i < NSTEP; i++) {
+        step_t *s = &t->step[at + i];
+        memset(s, 0, sizeof *s);
+        s->time = i ? ST_TIE : ST_NOTE;
+        if (!i) {
+            s->n = (uint8_t)n;
+            for (k = 0; k < n; k++) s->note[k] = notes[k];
+            s->vel = 100;
+        }
+    }
+}
+static void note_at(track_t *t, uint32_t at, uint32_t len, uint32_t note)
+{
+    uint8_t n = (uint8_t)note;
+    notes_at(t, at, len, &n, 1);
+}
+/* ARP and CHORD (the ARP page, SCL > CHORD) shape what is played on the keys, not the steps: recorded, they write what
+ * they played (seq.c: CHORD the chord into one step, the ARP its notes one by one). The sections hold that: */
+static uint32_t chord_of(const track_t *t, uint32_t root, uint8_t *out)   /* the chord CHORD plays on that key */
+{
+    uint8_t tmp[KB_CH + 1];
+    uint32_t n = chord_build(t, root, tmp), i;
+    if (n > 4u) n = 4u;                              /* (a step holds four notes) */
+    for (i = 0; i < n; i++) out[i] = tmp[i];
+    return n;
+}
+/* the ARP UP over the notes (sorted), oct octaves, a note every `every` steps, for `steps` steps from at */
+static void arp_write(track_t *t, uint32_t at, uint32_t steps, const uint8_t *notes, uint32_t n, uint32_t oct, uint32_t every)
+{
+    uint32_t k, s;
+    for (k = 0, s = 0; s < steps; s += every, k++)
+        note_at(t, at + s, 1, notes[k % n] + 12u * ((k / n) % oct));
+}
+static void drums_at(track_t *t, uint32_t at, uint32_t hits, uint32_t acc)
+{
+    step_t *s = &t->step[at];
+    memset(s, 0, sizeof *s);
+    s->time = hits ? ST_NOTE : ST_REST;
+    s->hit = (uint8_t)hits;
+    s->acc = (uint8_t)(hits & acc);
+    s->vel = hits ? 100 : 0;
+}
+static void clear_steps(track_t *t)
+{
+    uint32_t i;
+    for (i = 0; i < NSTEP; i++) {
+        memset(&t->step[i], 0, sizeof t->step[i]);
+        t->step[i].time = ST_REST;
+    }
+}
+/* a track: engine e, preset p, its sends as the preset has them (as PRESETS does), its starting LEVEL, 4 bars of
+ * 1/16 (LEN 64), the key A minor (SCL: ROOT A, MIN: the CHORD's TRIADs in it), no ARP, no CHORD */
+static void sound(track_t *t, uint32_t e, uint32_t p)
+{
+    set_engine_of(t, e);
+    apply_preset_to(t, p);
+    t->engine = t->eng_req;
+    t->p[P_LEVEL] = (int16_t)preset_level(e, t->preset);
+    t->p[P_SLEN] = 64;
+    t->p[P_SDIV] = 2;
+    t->p[P_ROOT] = 9;
+    t->p[P_SCALE] = 2;
+    t->p[P_AMODE] = 0;
+    t->p[P_CHRD] = 0;
+    clear_steps(t);
+}
+static void arp_on(track_t *t, uint32_t rate, uint32_t oct)
+{
+    t->p[P_AMODE] = 1;                               /* UP */
+    t->p[P_ARATE] = (int16_t)rate;
+    t->p[P_AOCT] = (int16_t)oct;
+}
+static void chord_on(track_t *t)
+{
+    t->p[P_CHRD] = 1;                                /* TRIAD (of the key's: Am F C G) */
+    t->p[P_CVOI] = 0;                                /* CLOSE */
+    t->p[P_VOICE] = V_POLY;                          /* (a chord sounds in POLY only: seq.c chord_build) */
+}
+
+static void bass_plain(track_t *t, const genre_t *g, uint32_t bars)
+{
+    uint32_t b, s;
+    for (b = 0; b < bars; b++) {
+        uint32_t n = g->roots[b] - 24u, o = b * 16u;
+        switch (g->bass_line) {
+        case BL_HOOK:                                /* a melodic line, as the owner's post punk parts (raw/64) */
+            note_at(t, o, 2, n); note_at(t, o + 4u, 1, n); note_at(t, o + 6u, 1, n);
+            note_at(t, o + 8u, 2, n + 12u); note_at(t, o + 12u, 1, n + 7u); note_at(t, o + 14u, 1, n + 12u);
+            break;
+        case BL_16THS:
+            for (s = 0; s < 16u; s++) note_at(t, o + s, 1, s % 4u == 3u ? n + 12u : n);
+            break;
+        default:
+            for (s = 0; s < 16u; s += 2u) note_at(t, o + s, 1, n);
+            break;
+        }
+    }
+}
+static void bass_arp(track_t *t, const genre_t *g, uint32_t from, uint32_t bars)   /* the ARP on each bar's root */
+{
+    uint32_t b;
+    for (b = 0; b < bars; b++) {
+        uint8_t n = (uint8_t)(g->roots[b] - 24u);
+        arp_write(t, (from + b) * 16u, 16, &n, 1, (uint32_t)t->p[P_AOCT], t->p[P_ARATE] == 1 ? 2u : 1u);
+    }
+}
+static void chord_part(track_t *t, const genre_t *g)
+{
+    static const uint8_t PUSH[] = {0, 3, 6, 10, 12}, DOT[] = {0, 3, 6, 10, 13};
+    uint32_t b, i, c;
+    uint8_t n[4];
+    for (b = 0; b < 4u; b++) {
+        uint32_t o = b * 16u;
+        c = chord_of(t, g->roots[b], n);             /* (CHORD OFF: the key's note alone) */
+        switch (g->chord_rh) {
+        case CR_OFFBEAT: for (i = 2; i < 16u; i += 4u) notes_at(t, o + i, 1, n, c); break;
+        case CR_PUSH: for (i = 0; i < sizeof PUSH; i++) notes_at(t, o + PUSH[i], 2, n, c); break;
+        case CR_DOTTED: for (i = 0; i < sizeof DOT; i++) notes_at(t, o + DOT[i], 1, n, c); break;
+        default: notes_at(t, o, 16, n, c); break;
+        }
+    }
+}
+static void arp_part(track_t *t, const genre_t *g)
+{
+    uint32_t b, c;
+    uint8_t n[4];
+    for (b = 0; b < 4u; b++) {                       /* the chord of the bar's key, arpeggiated (CHORD + ARP held) */
+        c = chord_of(t, g->roots[b] + 12u, n);
+        arp_write(t, b * 16u, 16, n, c, (uint32_t)t->p[P_AOCT], 1);
+    }
+}
+static void lead_part(track_t *t, const genre_t *g)
+{
+    static const uint8_t M[][3] = {                  /* step, length, note: over Am F C G */
+        {0, 3, 76}, {4, 2, 74}, {6, 2, 72}, {8, 6, 69}, {14, 2, 72},
+        {16, 6, 69}, {24, 2, 72}, {26, 2, 69}, {28, 4, 65},
+        {32, 3, 67}, {36, 2, 69}, {38, 2, 72}, {40, 6, 76}, {46, 2, 74},
+        {48, 8, 74}, {56, 4, 71}, {60, 4, 67}};
+    uint32_t i;
+    for (i = 0; i < sizeof M / sizeof M[0]; i++)
+        note_at(t, M[i][0], M[i][1], (uint32_t)((int32_t)M[i][2] + 12 * g->lead_oct));
+}
+static void color_part(track_t *t, const genre_t *g)
+{
+    static const uint8_t HOLD_SPOP[4] = {72, 69, 76, 71}, HOLD_PP[4] = {64, 60, 67, 62};
+    uint32_t b, s;
+    for (b = 0; b < 4u; b++) {
+        uint32_t o = b * 16u;
+        switch (g->col_rh) {
+        case CO_8THS: for (s = 0; s < 16u; s += 2u) note_at(t, o + s, 1, g->roots[b] - 12u); break;
+        case CO_HITS: note_at(t, o + 6u, 1, 57); note_at(t, o + 14u, 1, 57); break;
+        default: note_at(t, o, 16, (g->kit == 0 ? HOLD_SPOP : HOLD_PP)[b]); break;
+        }
+    }
+}
+
+/* section k (0 A .. 3 D) of genre gi into the runtime */
+static void build(uint32_t gi, uint32_t k)
+{
+    static const char *const SEC[4] = {"A BASE", "B FULL", "C KIT", "D BASS"};
+    const genre_t *g = &G[gi];
+    track_t *td = &trk[0], *tb = &trk[1], *tl = &trk[2], *tc = &trk[3], *ta = &trk[4], *tx = &trk[5];
+    uint32_t b, s, i;
+    system_init();
+    song.g[G_BPM] = g->bpm;
+    sound(td, ENGI_DRUM, g->kit);
+    dx_kit_load(g->kit);                             /* the section's kit: the DRUM preset's (ui.c apply_preset) */
+    sound(tb, ENGI_ANALOG, g->bass);
+    sound(tl, ENGI_ANALOG, g->lead);
+    sound(tc, g->chord_e, g->chord_p);
+    sound(ta, g->arp_e, g->arp_p);
+    sound(tx, g->col_e, g->col_p);
+    arp_on(ta, 2, 2);                                /* T5: ARP UP 1/16 over two octaves, on the chord */
+    chord_on(ta);
+    switch (k) {
+    case 0:                                          /* A: KICK + SNARE, the bass alone without ARP, T4 CHORD, T5 ARP */
+        for (b = 0; b < 4u; b++)
+            for (s = 0; s < 16u; s++)
+                drums_at(td, b * 16u + s, groove(gi, b, s) & (K | S), s == 0u ? K : 0u);
+        bass_plain(tb, g, 4);
+        chord_on(tc);
+        chord_part(tc, g);
+        arp_part(ta, g);
+        break;
+    case 1:                                          /* B: the whole kit, the bass with ARP, T4 without CHORD, all */
+        for (b = 0; b < 4u; b++)
+            for (s = 0; s < 16u; s++)
+                drums_at(td, b * 16u + s, groove(gi, b, s), s == 0u ? K : 0u);
+        arp_on(tb, g->bass_rate, 2);
+        bass_arp(tb, g, 0, 4);
+        lead_part(tl, g);
+        chord_part(tc, g);
+        arp_part(ta, g);
+        color_part(tx, g);
+        break;
+    case 2: {                                        /* C: each drum sound alone, half a bar each, KICK .. BELL */
+        for (i = 0; i < 8u; i++) {
+            uint32_t lane = 1u << i;
+            for (s = 0; s < 8u; s++) {
+                uint32_t on = i == 3u ? 1u : i == 4u ? s % 4u == 0u : i == 7u ? s == 0u : s % 2u == 0u;
+                drums_at(td, i * 8u + s, on ? lane : 0u, s == 6u ? lane : 0u);
+            }
+        }
+        break;
+    }
+    default:                                         /* D: the bass alone: bars 1-2 plain (T2), 3-4 with ARP (T3) */
+        sound(tl, ENGI_ANALOG, g->bass);
+        bass_plain(tb, g, 2);
+        arp_on(tl, g->bass_rate, 2);
+        bass_arp(tl, g, 2, 2);
+        break;
+    }
+    for (i = 0; i < NTRK; i++) pat_sig[i] = steps_sig(&trk[i]);
+    chain_config.count = 4;                          /* SONG: A B C D, 4 bars each, round and round */
+    for (i = 0; i < 4u; i++) { chain_config.row[i].slot = (uint8_t)i; chain_config.row[i].bars = 4; }
+    SONG_END(&chain_config) = SONG_FOREVER;
+    snprintf(proj_name, sizeof proj_name, "%s %s", g->tag, SEC[k]);
+}
+
+/* ------------------------------------------------------------ the archive --- */
+#define NOBJ 43u
+static uint8_t obj[NOBJ][4096];
+static uint32_t obj_len[NOBJ], obj_id[NOBJ];
+static int obj_ix(uint32_t id) { uint32_t i; for (i = 0; i < NOBJ; i++) if (obj_id[i] == id) return (int)i; return -1; }
+static int load_base(const char *dir, uint32_t id)
+{
+    char p[1024];
+    FILE *f;
+    int i = obj_ix(id);
+    snprintf(p, sizeof p, "%s/%u.bin", dir, id);
+    if (!(f = fopen(p, "rb"))) { obj_len[i] = 0; return 0; }   /* (an empty object in the base: none) */
+    obj_len[i] = (uint32_t)fread(obj[i], 1, sizeof obj[i], f);
+    fclose(f);
+    return 1;
+}
+static void put32(uint8_t *a, uint32_t v) { for (uint32_t i = 0; i < 5u; i++) a[i] = (uint8_t)((v >> (7u * i)) & 127u); }
+static uint32_t call(uint32_t cmd, const uint8_t *a, uint32_t n) { rep_n = 0; ed_backup_handle(cmd, a, n); return rep_n; }
+static uint32_t put_all(uint32_t id, const uint8_t *p, uint32_t len)
+{
+    uint8_t a[16 + 300];
+    uint32_t off, rc;
+    a[0] = 0; a[1] = (uint8_t)id; put32(a + 2, len); put32(a + 7, st_crc32(p, len));
+    call(ED_BACKUP_PUT, a, 12);
+    if ((rc = rep[2])) return rc;
+    for (off = 0; off < len; off += 256u) {
+        uint32_t n = len - off > 256u ? 256u : len - off, k = 7, i;
+        const uint8_t *q = p + off;
+        a[0] = 1; a[1] = (uint8_t)id; put32(a + 2, off);
+        while (n) {
+            uint32_t g = n > 7u ? 7u : n, m = 0;
+            for (i = 0; i < g; i++) m |= (uint32_t)(q[i] >> 7) << i;
+            a[k++] = (uint8_t)m;
+            for (i = 0; i < g; i++) a[k++] = q[i] & 127u;
+            q += g; n -= g;
+        }
+        call(ED_BACKUP_PUT, a, k);
+        if ((rc = rep[2])) return rc;
+    }
+    a[0] = 2; a[1] = (uint8_t)id;
+    call(ED_BACKUP_PUT, a, 2);
+    return rep[2];
+}
+static void write_file(const char *path, const void *p, uint32_t n)
+{
+    FILE *f = fopen(path, "wb");
+    if (!f) { fprintf(stderr, "cannot write %s\n", path); exit(1); }
+    fwrite(p, 1, n, f);
+    fclose(f);
+}
+
+/* the section as the device plays it: 4 bars into a WAV; each track's notes started and its most voices at once */
+static int render(const project_t *q, const char *path, uint32_t starts[NTRK], uint32_t most[NTRK])
+{
+    FILE *w = fopen(path, "wb");
+    uint32_t frames, f, i, k;
+    if (!w || project_restore_runtime(q)) return 1;
+    frames = (uint32_t)((uint64_t)FS * 16u * 60u / (uint32_t)song.g[G_BPM]) + FS;
+    memset(starts, 0, NTRK * sizeof *starts);
+    memset(most, 0, NTRK * sizeof *most);
+    transport_req = 1;
+    wav_hdr(w, frames);
+    for (f = 0; f < frames; f += CTL) {
+        int32_t o[2 * CTL];
+        uint32_t a0 = vage;
+        if (f + CTL >= frames - FS && song.playing) transport_req = 2;   /* (the last second: the tails) */
+        mix_block(o, CTL);
+        for (k = 0; k < NTRK; k++) {
+            uint32_t on = 0;
+            starts[k] += started_since(&trk[k], a0);
+            for (i = 0; i < NVOICE; i++) on += trk[k].v[i].active && trk[k].v[i].stage < 3u;
+            if (on > most[k]) most[k] = on;
+        }
+        for (i = 0; i < CTL; i++) wav_put(w, o[2 * i], o[2 * i + 1]);
+    }
+    fclose(w);
+    transport_req = 2;
+    mix_block((int32_t[2 * CTL]){0}, CTL);
+    return 0;
+}
+
+int main(int argc, char **argv)
+{
+    static project_t q;
+    static project_store_t st;
+    static song_index_t idx;
+    static const char *const SEC[4] = {"A", "B", "C", "D"};
+    char path[1024];
+    uint32_t i, s, k, fail = 0;
+    if (argc < 3) { fprintf(stderr, "usage: kit_test_backup BASE_DIR OUT_DIR\n"); return 2; }
+    for (i = 0; i < NOBJ; i++) obj_id[i] = ED_BK_IDS[i];
+    for (i = 0; i < 5u; i++) load_base(argv[1], (uint32_t[]){1, 6, 7, 8, 9}[i]);
+    if (!obj_len[obj_ix(1)]) { fprintf(stderr, "the base has no settings (object 1)\n"); return 1; }
+
+    memset(nor, 0xFF, sizeof nor);
+    panel = PANEL_DEFAULT;
+    settings_init();
+    host_tracks_init();
+    for (s = 0; s < 4u; s++)
+        for (k = 0; k < 4u; k++) {
+            int o = obj_ix(ED_BK_SONG + s * 4u + k);
+            build(s, k);
+            project_capture(&q);
+            if (!proj_pack(&st, &q)) { fprintf(stderr, "%s %s: does not fit\n", G[s].tag, SEC[k]); return 1; }
+            obj_len[o] = sizeof st;
+            memcpy(obj[o], &st, sizeof st);
+            if (k == 0u && s == 0u) { obj_len[obj_ix(0)] = sizeof st; memcpy(obj[obj_ix(0)], &st, sizeof st); }
+            if (s == 0u) { obj_len[obj_ix(2 + k)] = sizeof st; memcpy(obj[obj_ix(2 + k)], &st, sizeof st); }
+        }
+    memset(&idx, 0, sizeof idx);                     /* the song index: songs 1..4 A B C D, 5..8 empty */
+    idx.magic = SONG_MAGIC;
+    idx.version = 2;
+    for (s = 0; s < NSONG; s++) {
+        chain_defaults(&idx.rows[s]);
+        if (s < 4u) {
+            idx.rows[s].count = 4;
+            for (k = 0; k < 4u; k++) { idx.rows[s].row[k].slot = (uint8_t)k; idx.rows[s].row[k].bars = 4; }
+            SONG_END(&idx.rows[s]) = SONG_FOREVER;
+        }
+    }
+    obj_len[obj_ix(10)] = sizeof idx;
+    memcpy(obj[obj_ix(10)], &idx, sizeof idx);
+
+    /* the restore the editor does (web/fm1backup.js restoreBackup: 2.., then 1, then 0) into a fresh flash */
+    memset(nor, 0xFF, sizeof nor);
+    for (i = 0; i < NOBJ; i++) {
+        uint32_t ix = i < NOBJ - 2u ? i + 2u : NOBJ - 1u - i, rc = put_all(obj_id[ix], obj[ix], obj_len[ix]);
+        if (rc) { printf("restore of object %u: rc %u FAIL\n", obj_id[ix], rc); fail++; }
+    }
+    call(ED_BACKUP_LIST, 0, 0);                      /* read back: every song section's length and CRC as written */
+    if (rep[1] || rep[2] != NOBJ) { printf("LIST after the restore FAIL\n"); fail++; }
+    else
+        for (i = 0; i < rep[2]; i++) {
+            const uint8_t *o = rep + 3 + i * 11u;
+            int x = obj_ix(o[0]);
+            if (o[0] >= ED_BK_SONG && (ed_bk_r32(o + 1) != obj_len[x] || (obj_len[x] && ed_bk_r32(o + 6) != st_crc32(obj[x], obj_len[x])))) {
+                printf("object %u read back differs FAIL\n", o[0]);
+                fail++;
+            }
+        }
+
+    snprintf(path, sizeof path, "mkdir -p '%s/obj' '%s/wav'", argv[2], argv[2]);
+    if (system(path)) return 1;
+    for (i = 0; i < NOBJ; i++) {
+        snprintf(path, sizeof path, "%s/obj/%u.bin", argv[2], obj_id[i]);
+        write_file(path, obj[i], obj_len[i]);
+    }
+    for (s = 0; s < 4u; s++)
+        for (k = 0; k < 4u; k++) {
+            int o = obj_ix(ED_BK_SONG + s * 4u + k);
+            uint32_t starts[NTRK], most[NTRK];
+            if (!proj_import(&q, obj[o], (int)obj_len[o])) { printf("%s %s: import FAIL\n", G[s].tag, SEC[k]); fail++; continue; }
+            snprintf(path, sizeof path, "%s/wav/%u_%s_%s.wav", argv[2], s + 1u, G[s].tag, SEC[k]);
+            if (render(&q, path, starts, most)) { printf("%s %s: render FAIL\n", G[s].tag, SEC[k]); fail++; continue; }
+            printf("song %u %-12.12s BPM %3d |", s + 1u, q.name, q.g[G_BPM]);
+            for (i = 0; i < NTRK; i++) {
+                const engine_t *e = ENGINES[q.t[i].engine % NENGINES];
+                printf(" T%u %s %s: %u notes, %u at once |", i + 1u, e->name, e->presets[q.t[i].preset % e->npresets].name,
+                       starts[i], most[i]);
+            }
+            printf("\n");
+        }
+    printf("%s\n", fail ? "KIT TEST BACKUP FAILED" : "kit test backup ok");
+    return fail ? 1 : 0;
+}
