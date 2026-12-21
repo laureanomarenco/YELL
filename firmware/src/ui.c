@@ -1303,9 +1303,9 @@ static const uint8_t ANALOG_ORDER[52] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 1
                                          36, 37, 38, 39, 40};
 _Static_assert(sizeof ANALOG_ORDER == NELEM(ANALOG_PRESETS) && ANALOG_GTR == 41u && ANALOG_NGEN == 16u &&
                ANALOG_AMB == 47u, "ANALOG's browsing order: every preset once");
-/* (YELL 0.0.4) PHASE: the genre sounds, DOWN KEYS, FLUGEL, WAR TRUMPET (4), the rest; FM6: GORE RHODES, NOIR VIBES,
+/* (YELL 0.0.4) PHASE: the genre sounds, DOWN KEYS, FLUGEL, WAR TRUMPET, the rest; FM6: GORE RHODES, NOIR VIBES,
  * WAR HORN (3), the rest */
-static const uint8_t PHASE_ORDER[22] = {0, 1, 2, 3, 20, 21, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19};
+static const uint8_t PHASE_ORDER[23] = {0, 1, 2, 3, 20, 21, 22, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19};
 static const uint8_t FM6_ORDER[17] = {15, 16, 3, 0, 1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14};
 _Static_assert(sizeof PHASE_ORDER == NELEM(PHASE_PRESETS) && PHASE_AMB == 20u && sizeof FM6_ORDER == NELEM(FM6_PRESETS) &&
                FM6_AMB == 15u, "PHASE's and FM6's browsing order: every preset once");

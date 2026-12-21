@@ -269,10 +269,10 @@ static const uint8_t ANALOG_LVL[] = {
      81,  67,  77,  63,  63,        /* (YELL 0.0.4) DOOM BASS, MELLO STR, AMB DRONE, BUGLE, LOW HORNS */
 };
 static const uint8_t PHASE_LVL[] = {
-     81,  80,  64,  59,  59,  55,   /* COLD BASS, EBM BUZZ, NEW WAVE, DARK GLASS, WAR TRUMPET, ORGAN */
+     81,  80,  64,  59,  57,  55,   /* COLD BASS, EBM BUZZ, NEW WAVE, DARK GLASS, BRASS, ORGAN */
      56,  82,  71,  68,  73,  81,   /* STRING, RESO, BELL, WIRE, GROWL, FB BASS */
      65,  59,  81,  83,  59,  64,   /* CZ PIANO, GLASS PAD, DIGI STAB, SYN BASS, VOX PAD, HARP */
-     62,  70,  67,  54,             /* PD LEAD, RING KEYS, (YELL 0.0.4) DOWN KEYS, FLUGEL */
+     62,  70,  67,  54,  59,        /* PD LEAD, RING KEYS, (YELL 0.0.4) DOWN KEYS, FLUGEL, WAR TRUMPET */
 };
 static const uint8_t LOFI_LVL[] = {
      86,  85,  98,  75,  95,  78,   /* BYTEBEAT, BYTE VAR, BYTE BENT, PULSE LD, WAVE BASS, 8BIT KEYS */
@@ -335,7 +335,7 @@ static const struct { const engine_t *e; uint8_t pi, dtype; int8_t dtone; uint8_
 static const struct { const engine_t *e; uint8_t pi, rate, fade, pit, amp, glide; } PRESET_XMOD[] = {
     {&ENG_ANALOG, 25u, 86u, 70u, 1u, 0u, 10u},           /* GORE SAX */
     {&ENG_ANALOG, ANALOG_AMB + 4u, 88u, 80u, 1u, 0u, 0u},    /* LOW HORNS */
-    {&ENG_PHASE, 4u, 90u, 80u, 1u, 0u, 0u},              /* WAR TRUMPET */
+    {&ENG_PHASE, PHASE_AMB + 2u, 90u, 80u, 1u, 0u, 0u},     /* WAR TRUMPET */
     {&ENG_PHASE, PHASE_AMB + 1u, 86u, 70u, 1u, 0u, 6u},     /* FLUGEL */
     {&ENG_FM6, 3u, 86u, 85u, 1u, 0u, 0u},                /* WAR HORN */
     {&ENG_FM6, FM6_AMB, 74u, 0u, 0u, 30u, 0u},           /* GORE RHODES: tremolo ~2.5 Hz */
@@ -360,7 +360,7 @@ static void preset_xfx(track_t *t, const engine_t *e, uint32_t pi)
             t->p[P_GLIDE] = PRESET_XMOD[i].glide;
         }
 }
-_Static_assert(ANALOG_GTR + 6u == ANALOG_AMB && ANALOG_AMB + 5u == NELEM(ANALOG_PRESETS) && PHASE_AMB + 2u ==
+_Static_assert(ANALOG_GTR + 6u == ANALOG_AMB && ANALOG_AMB + 5u == NELEM(ANALOG_PRESETS) && PHASE_AMB + 3u ==
                NELEM(PHASE_PRESETS) && FM6_AMB + 2u == NELEM(FM6_PRESETS), "the guitars, then YELL 0.0.4's, last");
 #define PRESET_LVL_DEF 104u      /* params.c: LEVEL's default (an engine without a table: ports/, DIGITAL) */
 static uint32_t preset_level(uint32_t e, uint32_t pi)

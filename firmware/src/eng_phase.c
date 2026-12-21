@@ -208,9 +208,8 @@ static const preset_t PHASE_PRESETS[] = {
     {"EBM BUZZ", {0, 2, 75, 70, 7, 1, 30, 40}, {0, 50, 70, 20}, 0, 1 | TAG(BASS), FX(35, 0, 0, 10), PAT(1)},
     {"NEW WAVE", {0, 4, 55, 60, 8, 0, 10, 0}, {3, 70, 95, 40}, 0, 1 | TAG(LEAD), FX(5, 30, 35, 30), PAT(4)},
     {"DARK GLASS", {6, 5, 55, 30, 12, 0, 0, 8}, {75, 95, 115, 100}, 0, TAG(PAD), FX(0, 60, 25, 80), PAT(5)},
-    /* (YELL 0.0.4: was BRASS, unused) a martial trumpet after Death in June: bright, a little feedback for its
-     * edge, a late vibrato (engines.c PRESET_XMOD), a big room */
-    {"WAR TRUMPET", {0, 0, 55, 95, 4, 0, 0, 15}, {45, 70, 100, 40}, 0, 1 | TAG(LEAD), FX(0, 0, 20, 80), PAT(4)},
+    {"BRASS", {0, 0, 30, 90, 0, 0, 0, 0}, {8, 70, 90, 40}, 0, TAG(LEAD), FX(0, 20, 20, 40), PAT(6)},   /* (JIANT's first
+                                                       * PHASE preset: engines.c TRK_OLD, old projects; kept) */
     {"ORGAN", {3, 0, 40, 0, 0, 0, 0, 0}, {0, 127, 127, 30}, 0, TAG(KEYS), FX(0, 40, 0, 30), PAT(6)},
     {"STRING", {0, 4, 50, 40, 12, 0, 0, 0}, {40, 90, 100, 70}, 0, TAG(PAD), FX(0, 50, 20, 60), PAT(5)},
     {"RESO", {5, 0, 60, 60, 0, 0, 0, 0}, {0, 70, 30, 60}, 0, TAG(PLUCK), FX(0, 0, 40, 40), PAT(1)},
@@ -230,9 +229,11 @@ static const preset_t PHASE_PRESETS[] = {
     {"PD LEAD", {0, 2, 65, 55, 9, 0, 20, 10}, {4, 70, 95, 45}, 0, 1 | TAG(LEAD), FX(10, 10, 40, 30), PAT(4)},
     {"RING KEYS", {2, 4, 60, 60, 0, 1, 0, 0}, {0, 75, 25, 60}, 0, TAG(KEYS), FX(0, 25, 35, 50), PAT(6)},
     /* (YELL 0.0.4) last (no stored number moves), shown after the genre sounds (ui.c PHASE_ORDER): warm downtempo
-     * keys, and a soft flugelhorn (Bohren) with a late vibrato */
+     * keys, a soft flugelhorn (Bohren) with a late vibrato, and a martial trumpet */
     {"DOWN KEYS", {3, 0, 35, 60, 6, 0, 10, 0}, {0, 80, 40, 60}, 0, TAG(KEYS), FX(0, 45, 35, 70), PAT(6)},
     {"FLUGEL", {0, 0, 35, 70, 0, 0, 10, 0}, {60, 80, 105, 50}, 0, 1 | TAG(LEAD), FX(0, 0, 30, 90), PAT(4)},
+    /* a martial trumpet after Death in June: bright, a little feedback for its edge, a late vibrato, a big room */
+    {"WAR TRUMPET", {0, 0, 55, 95, 4, 0, 0, 15}, {45, 70, 100, 40}, 0, 1 | TAG(LEAD), FX(0, 0, 20, 80), PAT(4)},
 };
 
 static const engine_t ENG_PHASE = {

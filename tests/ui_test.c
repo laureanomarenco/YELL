@@ -811,15 +811,15 @@ static int test_init_dry(void)
         /* (YELL 0.0.4) ambient and the winds: appended (no number moves), the three BRASS replaced in their places,
          * PRESETS shows them after the genre sounds; a wind brings its vibrato (the LFO on PITCH, late), the vibes their
          * tremolo, the sax its glide (engines.c PRESET_XMOD); the next preset puts the LFO back */
-        ok = !strcmp(ENG_ANALOG.presets[25].name, "GORE SAX") && !strcmp(ENG_PHASE.presets[4].name, "WAR TRUMPET") &&
+        ok = !strcmp(ENG_ANALOG.presets[25].name, "GORE SAX") && !strcmp(ENG_PHASE.presets[4].name, "BRASS") && !strcmp(ENG_PHASE.presets[PHASE_AMB + 2u].name, "WAR TRUMPET") &&
              !strcmp(ENG_FM6.presets[3].name, "WAR HORN") && !strcmp(ENG_ANALOG.presets[ANALOG_AMB].name, "DOOM BASS") &&
              !strcmp(ENG_PHASE.presets[PHASE_AMB + 1u].name, "FLUGEL") && !strcmp(ENG_FM6.presets[FM6_AMB].name, "GORE RHODES") &&
              !strcmp(ENG_ANALOG.presets[26].name, "WIND") && !strcmp(ENG_PHASE.presets[5].name, "ORGAN") &&
              !strcmp(ENG_FM6.presets[4].name, "PAD");
         ok &= preset_nth(&ENG_ANALOG, ANALOG_NGEN + 9u) == 25u && preset_nth(&ENG_PHASE, PHASE_NGEN) == PHASE_AMB &&
-              preset_nth(&ENG_PHASE, PHASE_NGEN + 2u) == 4u && preset_nth(&ENG_FM6, 0) == FM6_AMB && preset_nth(&ENG_FM6, 2) == 3u &&
+              preset_nth(&ENG_PHASE, PHASE_NGEN + 2u) == PHASE_AMB + 2u && preset_nth(&ENG_PHASE, PHASE_NGEN + 3u) == 4u && preset_nth(&ENG_FM6, 0) == FM6_AMB && preset_nth(&ENG_FM6, 2) == 3u &&
               preset_rank(&ENG_FM6, 0) == 3u;
-        bad += check("(YELL 0.0.4) ambient and winds: appended, BRASS replaced in place, shown after the genre sounds", ok);
+        bad += check("(YELL 0.0.4) ambient and winds: appended, two BRASS replaced in place (PHASE's kept: TRK_OLD), shown after the genre sounds", ok);
         apply_preset_to(TSEL, 25u);
         ok = TSEL->p[P_LD_PIT] == 1 && TSEL->p[P_LRATE] == 86 && TSEL->p[P_LFADE] > 0 && TSEL->p[P_GLIDE] > 0;
         apply_preset_to(TSEL, ANALOG_NGEN);
@@ -11624,7 +11624,7 @@ static int test_engvis(void)
         {ENGI_FM6, "MARIMBA", 0, 4, "FM6 colony, HOME BEING"},
         {7, "ROCK DRIVE", "EDIT 1", 5, "WHEEL worms, EDIT"}, {7, "GOSPEL", 0, 5, "WHEEL worms, HOME BEING"},
         {11, "RAIN", "EDIT 1", 6, "NOISE swarm, EDIT"}, {11, "SEA", 0, 6, "NOISE swarm, HOME BEING"},
-        {2, "WAR TRUMPET", "EDIT 1", 7, "PHASE snail, EDIT"}, {2, "CZ PIANO", 0, 7, "PHASE snail, HOME BEING"},
+        {2, "BRASS", "EDIT 1", 7, "PHASE snail, EDIT"}, {2, "CZ PIANO", 0, 7, "PHASE snail, HOME BEING"},
         {3, "BYTEBEAT", "EDIT 1", 8, "LOFI caterpillar BYTE, EDIT"}, {3, "FLOAT PAD", "EDIT 2", 8, "LOFI caterpillar FLOAT, EDIT"},
         {3, "PULSE LD", "EDIT 1", 8, "LOFI caterpillar PLS, EDIT"}, {3, "GB ARP", 0, 8, "LOFI caterpillar, HOME BEING"}};
     int bad = 0, ok = 1, mv, st;

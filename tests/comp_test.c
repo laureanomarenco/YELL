@@ -48,7 +48,7 @@ int main(void)
         for (i = 0; i < ENGINES[e]->npresets; i++) {
             set_engine_of(&trk[1], e);
             apply_preset_to(&trk[1], i);
-            ok &= e == ENGI_ANALOG && i >= ANALOG_GTR ? trk[1].p[P_COMP] == 127 - PRESET_XFX[i - ANALOG_GTR].comp :
+            ok &= e == ENGI_ANALOG && i >= ANALOG_GTR && i < ANALOG_AMB ? trk[1].p[P_COMP] == 127 - PRESET_XFX[i - ANALOG_GTR].comp :
                   trk[1].p[P_COMP] == 127;
         }
     ccheck("every factory preset starts with COMP off (YELL 1.5.1: but the guitars, engines.c PRESET_XFX)", ok);

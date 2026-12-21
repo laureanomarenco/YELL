@@ -498,7 +498,7 @@ static void build_p(uint32_t si, uint32_t k)
         sound(td, ENGI_DRUM, 8);                     /* INDUSTRIAL */
         dx_kit_load(8);
         sound(tb, PR_A(0));                          /* DOOM BASS */
-        sound(tl, ENGI_PHASE, 4);                    /* WAR TRUMPET */
+        sound(tl, ENGI_PHASE, PHASE_AMB + 2u);       /* WAR TRUMPET */
         sound(tc, PR_A(4));                          /* LOW HORNS */
         sound(ta, PR_A(3));                          /* BUGLE */
         sound(tx, ENGI_FM6, 3);                      /* WAR HORN */
