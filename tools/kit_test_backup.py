@@ -7,6 +7,8 @@
 #
 #   python3 tools/kit_test_backup.py BASE.json OUT_DIR
 #   python3 tools/kit_test_backup.py --vacio BASE.json OUT_DIR    (an empty FM-1: YELL-proyecto-vacio.json, see below)
+#   python3 tools/kit_test_backup.py --presets BASE.json OUT_DIR  (YELL 0.0.4's presets: YELL-pruebas-presets.json, songs 1
+#                                                                  GORE and 2 WIND, see tests/kit_test_backup.c build_p)
 #
 # Writes OUT_DIR/YELL-pruebas-kits.json (restore it with the web editor: BACKUP > RESTORE) and OUT_DIR/wav/ (each
 # section played by the firmware's code on the PC, 4 bars). Builds tests/kit_test_backup.c, which makes the sections
@@ -32,9 +34,10 @@ BASE_KEEP = (1, 6, 7, 8, 9)                            # settings, user presets,
 def main():
     args = sys.argv[1:]
     empty = "--vacio" in args
-    args = [a for a in args if a != "--vacio"]
+    presets = "--presets" in args
+    args = [a for a in args if a not in ("--vacio", "--presets")]
     if len(args) != 2:
-        sys.exit("usage: kit_test_backup.py [--vacio] BASE.json OUT_DIR")
+        sys.exit("usage: kit_test_backup.py [--vacio | --presets] BASE.json OUT_DIR")
     base_path, out = args
     base = json.load(open(base_path))
     if base.get("format") != "felucca-backup" or base.get("version") != 1:
@@ -60,7 +63,8 @@ def main():
                         "-I" + os.path.join(ROOT, "firmware/src"), "-I" + os.path.join(ROOT, "tests"), "-o", exe,
                         os.path.join(ROOT, "tests/kit_test_backup.c"), "-lm"], check=True)
         gdir = os.path.join(tmp, "out")
-        run = subprocess.run([exe, bdir, gdir] + (["empty"] if empty else []), capture_output=True, text=True)
+        run = subprocess.run([exe, bdir, gdir] + (["empty"] if empty else ["presets"] if presets else []),
+                             capture_output=True, text=True)
         print(run.stdout, end="")
         if run.returncode:
             sys.exit(run.stderr or "the sections failed their checks")
@@ -73,7 +77,8 @@ def main():
         archive = {"format": "felucca-backup", "version": 1, "firmware": "JIANT " + ver,
                    "created": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z"),
                    "objects": objects}
-        path = os.path.join(out, "YELL-proyecto-vacio.json" if empty else "YELL-pruebas-kits.json")
+        path = os.path.join(out, "YELL-proyecto-vacio.json" if empty else
+                            "YELL-pruebas-presets.json" if presets else "YELL-pruebas-kits.json")
         json.dump(archive, open(path, "w"), separators=(",", ":"))
         if empty:
             print("wrote", path)

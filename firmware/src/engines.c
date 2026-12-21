@@ -217,6 +217,9 @@ static const struct {
  * factory ones follow, after DRUM_NGEN 4, ANALOG_NGEN 16, PHASE_NGEN 4, NOISE_NGEN 1 of them) */
 #define DRUM_NGEN 4u
 #define ANALOG_NGEN 16u
+#define ANALOG_AMB 47u           /* (YELL 0.0.4) ambient and winds: after the guitars */
+#define PHASE_AMB 20u
+#define FM6_AMB 15u
 #define ANALOG_GTR 41u           /* (YELL 1.5.1) the six guitars: last in ANALOG's list (no stored number moves) */
 #define PHASE_NGEN 4u
 #define NOISE_NGEN 1u
@@ -259,16 +262,17 @@ static const uint8_t ANALOG_LVL[] = {
      58, 101,  83,  90,  66,  65,   /* PUNK LEAD, PUNK STAB, POST BASS, HOOK BASS, COLD PAD, ICE LEAD */
      91,  77,  56,  67,  64,  62,   /* EBM BASS, IND GRIND, IND SIREN, FACTORY PAD, SAW LEAD, SOFT PAD */
      86,  63,  94,  75,  64,  75,   /* SQR BASS, PWM STR, ACID, SINE KEY, RAVE, SUB BASS */
-     80,  73,  59,  60,  63,  72,   /* PLUCK, BRASS, WIND, STRINGS, SYNC LEAD, RING BELL */
+     80,  62,  59,  60,  63,  72,   /* PLUCK, GORE SAX, WIND, STRINGS, SYNC LEAD, RING BELL */
      91,  65,  88,  63,  92,  68,   /* FAT BASS, JUNO PAD, REESE, HOOVER, DUB STAB, CELLO */
      91,  64,  63,  70,  69,        /* ARP PLUCK, MOOG LEAD, DARK PAD, GLASS KEYS, ORGAN SQR */
      64,  64,  77,  71,  63,  61,   /* (YELL 1.5.1) PUNK GTR, POST GTR, SCRATCH GTR, IND GTR, FUZZ GTR, LEAD GTR */
+     81,  67,  77,  63,  63,        /* (YELL 0.0.4) DOOM BASS, MELLO STR, AMB DRONE, BUGLE, LOW HORNS */
 };
 static const uint8_t PHASE_LVL[] = {
-     81,  80,  64,  59,  57,  55,   /* COLD BASS, EBM BUZZ, NEW WAVE, DARK GLASS, BRASS, ORGAN */
+     81,  80,  64,  59,  59,  55,   /* COLD BASS, EBM BUZZ, NEW WAVE, DARK GLASS, WAR TRUMPET, ORGAN */
      56,  82,  71,  68,  73,  81,   /* STRING, RESO, BELL, WIRE, GROWL, FB BASS */
      65,  59,  81,  83,  59,  64,   /* CZ PIANO, GLASS PAD, DIGI STAB, SYN BASS, VOX PAD, HARP */
-     62,  70,                       /* PD LEAD, RING KEYS */
+     62,  70,  67,  54,             /* PD LEAD, RING KEYS, (YELL 0.0.4) DOWN KEYS, FLUGEL */
 };
 static const uint8_t LOFI_LVL[] = {
      86,  85,  98,  75,  95,  78,   /* BYTEBEAT, BYTE VAR, BYTE BENT, PULSE LD, WAVE BASS, 8BIT KEYS */
@@ -294,9 +298,9 @@ static const uint8_t NOISE_LVL[] = {
      75, 110,  99,                  /* HISS PAD, CRACKLE, TAPE AIR */
 };
 static const uint8_t FM6_LVL[] = {
-     69,  70,  88,  72,  82,  89,   /* TINE EP, BELL, FM BASS, BRASS, PAD, MARIMBA */
+     69,  70,  88,  66,  82,  89,   /* TINE EP, BELL, FM BASS, WAR HORN, PAD, MARIMBA */
      86,  84,  74,  70,  84,  75,   /* ORGAN, PLUCK, ICE BELL, DX KEYS, FM PLUCK, SOFT BELL */
-     82,  90,  89,                  /* FM STRINGS, HARD BASS, WOOD */
+     82,  90,  89,  72,  79,        /* FM STRINGS, HARD BASS, WOOD, (YELL 0.0.4) GORE RHODES, NOIR VIBES */
 };
 static const uint8_t ANIMAL_LVL[] = {
      76,  75,  69,  80,  78,  75,   /* CMOS BIRD, CMOS TRILL, CMOS MONKEY, CMOS BUG, CRICKET, TREE CRICKT */
@@ -326,6 +330,17 @@ static const struct { const engine_t *e; uint8_t pi, dtype; int8_t dtone; uint8_
     {&ENG_ANALOG, ANALOG_GTR + 4u, 1u, 25, 16, 0},     /* FUZZ GTR: HARD; HP ~65 Hz */
     {&ENG_ANALOG, ANALOG_GTR + 5u, 5u, 15, 32, 50},     /* LEAD GTR: AMP; HP ~150 Hz; sustain */
 };
+/* (YELL 0.0.4) the LFO a preset_t cannot say: a wind's vibrato (PITCH 1: +-19 cents, RATE 86..90: ~5 Hz, FADE: it
+ * comes in late, as a player's), a tremolo (AMP), the sax's glide. Every other preset: the defaults, as before */
+static const struct { const engine_t *e; uint8_t pi, rate, fade, pit, amp, glide; } PRESET_XMOD[] = {
+    {&ENG_ANALOG, 25u, 86u, 70u, 1u, 0u, 10u},           /* GORE SAX */
+    {&ENG_ANALOG, ANALOG_AMB + 4u, 88u, 80u, 1u, 0u, 0u},    /* LOW HORNS */
+    {&ENG_PHASE, 4u, 90u, 80u, 1u, 0u, 0u},              /* WAR TRUMPET */
+    {&ENG_PHASE, PHASE_AMB + 1u, 86u, 70u, 1u, 0u, 6u},     /* FLUGEL */
+    {&ENG_FM6, 3u, 86u, 85u, 1u, 0u, 0u},                /* WAR HORN */
+    {&ENG_FM6, FM6_AMB, 74u, 0u, 0u, 30u, 0u},           /* GORE RHODES: tremolo ~2.5 Hz */
+    {&ENG_FM6, FM6_AMB + 1u, 88u, 0u, 0u, 40u, 0u},      /* NOIR VIBES: the motor, ~5 Hz */
+};
 static void preset_xfx(track_t *t, const engine_t *e, uint32_t pi)
 {
     uint32_t i;
@@ -336,8 +351,17 @@ static void preset_xfx(track_t *t, const engine_t *e, uint32_t pi)
             t->p[P_HCUT] = PRESET_XFX[i].hcut;
             t->p[P_COMP] = (int16_t)(127 - PRESET_XFX[i].comp);
         }
+    for (i = 0; i < NELEM(PRESET_XMOD); i++)
+        if (PRESET_XMOD[i].e == e && PRESET_XMOD[i].pi == pi) {
+            t->p[P_LRATE] = PRESET_XMOD[i].rate;
+            t->p[P_LFADE] = PRESET_XMOD[i].fade;
+            t->p[P_LD_PIT] = PRESET_XMOD[i].pit;
+            t->p[P_LD_AMP] = PRESET_XMOD[i].amp;
+            t->p[P_GLIDE] = PRESET_XMOD[i].glide;
+        }
 }
-_Static_assert(ANALOG_GTR + 6u == NELEM(ANALOG_PRESETS), "the guitars: ANALOG's last six");
+_Static_assert(ANALOG_GTR + 6u == ANALOG_AMB && ANALOG_AMB + 5u == NELEM(ANALOG_PRESETS) && PHASE_AMB + 2u ==
+               NELEM(PHASE_PRESETS) && FM6_AMB + 2u == NELEM(FM6_PRESETS), "the guitars, then YELL 0.0.4's, last");
 #define PRESET_LVL_DEF 104u      /* params.c: LEVEL's default (an engine without a table: ports/, DIGITAL) */
 static uint32_t preset_level(uint32_t e, uint32_t pi)
 {

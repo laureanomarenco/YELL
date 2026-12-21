@@ -804,9 +804,28 @@ static int test_init_dry(void)
         ok &= TSEL->p[P_DTYPE] == TP[P_DTYPE].def && TSEL->p[P_HCUT] == 0;
         bad += check("(YELL 1.5.1) the guitars: AMP or HARD, TONE, HP, COMP; any other preset back to the defaults", ok);
         ok = preset_nth(&ENG_ANALOG, ANALOG_NGEN) == ANALOG_GTR && preset_rank(&ENG_ANALOG, ANALOG_GTR + 5u) == ANALOG_NGEN + 5u &&
-             preset_nth(&ENG_ANALOG, ANALOG_NGEN + 6u) == ANALOG_NGEN && preset_rank(&ENG_ANALOG, 40u) == 46u &&
+             preset_nth(&ENG_ANALOG, ANALOG_NGEN + 6u) == ANALOG_AMB && preset_nth(&ENG_ANALOG, ANALOG_NGEN + 12u) == ANALOG_NGEN &&
+             preset_rank(&ENG_ANALOG, 40u) == NELEM(ANALOG_PRESETS) - 1u &&
              preset_nth(&ENG_ANALOG, 3u) == 3u && !strcmp(ENG_ANALOG.presets[16].name, "SAW LEAD");
         bad += check("(YELL 1.5.1) PRESETS shows the guitars after the genre sounds; no stored number moved (SAW LEAD 16)", ok);
+        /* (YELL 0.0.4) ambient and the winds: appended (no number moves), the three BRASS replaced in their places,
+         * PRESETS shows them after the genre sounds; a wind brings its vibrato (the LFO on PITCH, late), the vibes their
+         * tremolo, the sax its glide (engines.c PRESET_XMOD); the next preset puts the LFO back */
+        ok = !strcmp(ENG_ANALOG.presets[25].name, "GORE SAX") && !strcmp(ENG_PHASE.presets[4].name, "WAR TRUMPET") &&
+             !strcmp(ENG_FM6.presets[3].name, "WAR HORN") && !strcmp(ENG_ANALOG.presets[ANALOG_AMB].name, "DOOM BASS") &&
+             !strcmp(ENG_PHASE.presets[PHASE_AMB + 1u].name, "FLUGEL") && !strcmp(ENG_FM6.presets[FM6_AMB].name, "GORE RHODES") &&
+             !strcmp(ENG_ANALOG.presets[26].name, "WIND") && !strcmp(ENG_PHASE.presets[5].name, "ORGAN") &&
+             !strcmp(ENG_FM6.presets[4].name, "PAD");
+        ok &= preset_nth(&ENG_ANALOG, ANALOG_NGEN + 9u) == 25u && preset_nth(&ENG_PHASE, PHASE_NGEN) == PHASE_AMB &&
+              preset_nth(&ENG_PHASE, PHASE_NGEN + 2u) == 4u && preset_nth(&ENG_FM6, 0) == FM6_AMB && preset_nth(&ENG_FM6, 2) == 3u &&
+              preset_rank(&ENG_FM6, 0) == 3u;
+        bad += check("(YELL 0.0.4) ambient and winds: appended, BRASS replaced in place, shown after the genre sounds", ok);
+        apply_preset_to(TSEL, 25u);
+        ok = TSEL->p[P_LD_PIT] == 1 && TSEL->p[P_LRATE] == 86 && TSEL->p[P_LFADE] > 0 && TSEL->p[P_GLIDE] > 0;
+        apply_preset_to(TSEL, ANALOG_NGEN);
+        ok &= TSEL->p[P_LD_PIT] == TP[P_LD_PIT].def && TSEL->p[P_LRATE] == TP[P_LRATE].def && TSEL->p[P_GLIDE] == TP[P_GLIDE].def &&
+              TSEL->p[P_LD_AMP] == TP[P_LD_AMP].def;
+        bad += check("(YELL 0.0.4) GORE SAX: its vibrato and glide; the next preset back to the defaults", ok);
     }
     {
         int32_t o[2u * CTL], pk = 0;
@@ -11601,11 +11620,11 @@ static int test_engvis(void)
         {ENGI_DRUM, "DRUM-X", 0, 2, "DRUM-X kit, HOME BEING"},
         {ENGI_ANALOG, "ACID", "EDIT 1", 3, "ANALOG cell, EDIT"}, {ENGI_ANALOG, "SOFT PAD", 0, 3, "ANALOG cell, HOME BEING"},
         {ENGI_FM6, "TINE EP", "EDIT 1", 4, "FM6 colony, EDIT"}, {ENGI_FM6, "TINE EP", "OPERATOR", 4, "FM6 colony, OPERATOR"},
-        {ENGI_FM6, "TINE EP", "OP ENV", 4, "FM6 envelope's bicho, OP ENV"}, {ENGI_FM6, "BRASS", "OPERATOR 2", 4, "FM6 colony, OPERATOR 2"},
+        {ENGI_FM6, "TINE EP", "OP ENV", 4, "FM6 envelope's bicho, OP ENV"}, {ENGI_FM6, "WAR HORN", "OPERATOR 2", 4, "FM6 colony, OPERATOR 2"},
         {ENGI_FM6, "MARIMBA", 0, 4, "FM6 colony, HOME BEING"},
         {7, "ROCK DRIVE", "EDIT 1", 5, "WHEEL worms, EDIT"}, {7, "GOSPEL", 0, 5, "WHEEL worms, HOME BEING"},
         {11, "RAIN", "EDIT 1", 6, "NOISE swarm, EDIT"}, {11, "SEA", 0, 6, "NOISE swarm, HOME BEING"},
-        {2, "BRASS", "EDIT 1", 7, "PHASE snail, EDIT"}, {2, "CZ PIANO", 0, 7, "PHASE snail, HOME BEING"},
+        {2, "WAR TRUMPET", "EDIT 1", 7, "PHASE snail, EDIT"}, {2, "CZ PIANO", 0, 7, "PHASE snail, HOME BEING"},
         {3, "BYTEBEAT", "EDIT 1", 8, "LOFI caterpillar BYTE, EDIT"}, {3, "FLOAT PAD", "EDIT 2", 8, "LOFI caterpillar FLOAT, EDIT"},
         {3, "PULSE LD", "EDIT 1", 8, "LOFI caterpillar PLS, EDIT"}, {3, "GB ARP", 0, 8, "LOFI caterpillar, HOME BEING"}};
     int bad = 0, ok = 1, mv, st;

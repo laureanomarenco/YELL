@@ -502,7 +502,8 @@ static const preset_t FM6_PRESETS[] = {
     {"TINE EP", {0, 0, 0, 0, 0, 0, 0, 0}, {0, 0, 127, 0}, 0, TAG(KEYS), FX(0, 45, 25, 35), PAT(6)},
     {"BELL", {0, 0, 0, 0, 0, 0, 0, 1}, {0, 0, 127, 0}, 0, TAG(BELL), FX(0, 10, 30, 70), PAT(7)},
     {"FM BASS", {0, 0, 0, 0, 0, 0, 0, 2}, {0, 0, 127, 0}, 0, 1 | TAG(BASS), FX(0, 0, 10, 10), PAT(2)},
-    {"BRASS", {0, 0, 0, 0, 0, 0, 0, 3}, {0, 0, 127, 0}, 0, TAG(LEAD), FX(0, 25, 20, 40), PAT(4)},
+    {"WAR HORN", {0, 0, -20, 0, -10, 0, 20, 3}, {0, 0, 127, 0}, 0, TAG(LEAD), FX(0, 15, 20, 90), PAT(4)},   /* (YELL 0.0.4:
+                                                       * was BRASS, unused; F4 darker, a section: war horns) */
     {"PAD", {0, 0, 0, 0, 0, 0, 30, 4}, {0, 0, 127, 0}, 0, TAG(PAD), FX(0, 60, 30, 70), PAT(5)},
     {"MARIMBA", {0, 0, 0, 0, 0, 0, 0, 5}, {0, 0, 127, 0}, 0, TAG(PLUCK), FX(0, 0, 25, 40), PAT(3)},
     {"ORGAN", {0, 0, 0, 0, 0, 0, 0, 6}, {0, 0, 127, 0}, 0, TAG(KEYS), FX(10, 40, 0, 30), PAT(6)},
@@ -516,6 +517,10 @@ static const preset_t FM6_PRESETS[] = {
     {"FM STRINGS", {0, 0, -10, 0, 0, 0, 35, 4}, {0, 0, 127, 0}, 0, TAG(PAD), FX(0, 55, 25, 65), PAT(5)},
     {"HARD BASS", {0, 2, 25, 0, 0, 0, 0, 2}, {0, 0, 127, 0}, 0, 1 | TAG(BASS), FX(15, 0, 10, 5), PAT(2)},
     {"WOOD", {0, 0, -15, 0, 0, 0, 0, 5}, {0, 0, 127, 0}, 0, TAG(PLUCK), FX(0, 10, 30, 45), PAT(3)},
+    /* (YELL 0.0.4) Bohren & der Club of Gore, last (no stored number moves), shown first (ui.c FM6_ORDER): a dark
+     * Rhodes with a slow tremolo, vibes with the motor's (engines.c PRESET_XMOD: the LFO on AMP) */
+    {"GORE RHODES", {0, 0, -18, 0, 0, 0, 12, 0}, {0, 0, 127, 0}, 0, TAG(KEYS), FX(0, 50, 15, 80), PAT(6)},
+    {"NOIR VIBES", {0, 0, -35, 0, 0, 0, 25, 1}, {0, 0, 127, 0}, 0, TAG(BELL), FX(0, 30, 20, 75), PAT(7)},
 };
 
 static const engine_t ENG_FM6 = {

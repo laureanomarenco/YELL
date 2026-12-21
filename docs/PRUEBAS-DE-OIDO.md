@@ -83,7 +83,37 @@ Anotá lo que no te guste por parte y pista (por ejemplo, "EPUNK C: CLAP muy fin
 
 Se carga igual: primero **Save backup** de lo que tengas y después **Restore backup** con este archivo. También borra todo lo demás.
 
+## Presets de ambient y vientos (desde la 0.0.4)
+
+Otro backup, `YELL-pruebas-presets.json`, con **dos canciones** para los presets nuevos (las otras 6 vacías). Se usa igual: primero guardá tu backup, después restaurá este, y al terminar volvé al tuyo. Los WAV de la PC están en `wav-presets/`.
+
+| Canción | Kit | Tempo | Partes |
+|---|---|---|---|
+| 1 GORE (ambient, downtempo; Bohren & der Club of Gore) | ACOUSTIC | 66 | A NOCHE, B DOWN, C KEYS, D DRONE |
+| 2 WIND (vientos: trompetas de Death in June, cuernos marciales) | INDUSTRIAL | 92 | A MARCH, B CALLS, C SOLO, D LENTO |
+
+| Parte | Qué suena |
+|---|---|
+| GORE A NOCHE | batería a medio tiempo, DOOM BASS, **GORE SAX** (melodía lenta), **GORE RHODES** (acordes), **NOIR VIBES** (arpegio), **MELLO STR** |
+| GORE B DOWN | un break lento, DOOM BASS, **FLUGEL** (melodía), **DOWN KEYS** (acordes cortados), **AMB DRONE** |
+| GORE C KEYS | sin batería, un compás cada uno: GORE RHODES, NOIR VIBES, DOWN KEYS, MELLO STR |
+| GORE D DRONE | solo AMB DRONE y DOOM BASS |
+| WIND A MARCH | marcha (bombo en 1 y 3, redobles, toms), DOOM BASS, **WAR TRUMPET** (fanfarria), **LOW HORNS** (acordes), **WAR HORN** (notas largas) |
+| WIND B CALLS | **BUGLE** (llamadas), GORE SAX, LOW HORNS |
+| WIND C SOLO | sin batería, un compás cada uno: WAR TRUMPET, WAR HORN, BUGLE, LOW HORNS |
+| WIND D LENTO | sin batería: GORE SAX (compases 1-2), FLUGEL (3-4), sobre MELLO STR |
+
+Qué escuchar:
+- El **vibrato** de los vientos (entra tarde, como un músico): si es mucho o poco, si va rápido o lento.
+- El **ataque**: el saxo, el fliscorno y los cornos entran suaves (unos 40 ms); la trompeta y el clarín, más rápido.
+- **WAR HORN** sale del BRASS de fábrica de FM6, que entra creciendo y no queda parejo: en WIND C se escucha más bajo que la trompeta.
+- El **trémolo** del Rhodes (lento) y del vibráfono (el del motor, ~5 Hz).
+- Si **dos pistas FM6** sonando juntas (Rhodes y vibráfono en GORE A) pierden notas con el procesador exigido.
+
 ## Rehacerlo (para quien mantenga el repo)
+
+Presets (0.0.4): `python3 tools/kit_test_backup.py --presets <tu-backup.json> <carpeta>` (las canciones en `tests/kit_test_backup.c` `build_p`).
+
 
 ```sh
 python3 tools/kit_test_backup.py <tu-backup.json> <carpeta-de-salida>

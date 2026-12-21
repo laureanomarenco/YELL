@@ -72,6 +72,8 @@ def main(out, pkg=ROOT / "build" / "felucca.fwsc"):
     make_site.main(str(pkg), version, str(out))
     make_site.manual(str(out))
     shutil.copytree(ROOT / "web" / "studio", out / "studio", ignore=lambda d, names: [n for n in names if n in STUDIO_SKIP])
+    shutil.copy2(ROOT / "web" / "fm1backup.js", out / "studio" / "fm1backup.js")   # (YELL 0.0.4) studio.js and convert.js
+    # import it (JIANT's workflow copied it the same way): without it the Studio's script never ran
     emu = ROOT / "build" / "emu"
     has_emu = (emu / "felucca.wasm").is_file()
     if has_emu:

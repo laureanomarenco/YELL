@@ -274,7 +274,9 @@ static const preset_t ANALOG_PRESETS[] = {
     {"RAVE", {4, 30, 64, 0, 85, 20, 30, 7}, {20, 80, 110, 60}, 10, 1 | TAG(LEAD), FX(30, 40, 30, 30), PAT(13)},
     {"SUB BASS", {3, 0, 0, 0, 40, 0, 20, 0}, {0, 60, 100, 20}, 0, 1 | TAG(BASS), FX(0, 0, 0, 10), PAT(8)},
     {"PLUCK", {0, 8, 50, 0, 30, 40, 0, 0}, {0, 88, 0, 60}, 55, TAG(PLUCK), FX(0, 20, 50, 30), PAT(3)},
-    {"BRASS", {0, 10, 64, 0, 45, 20, 10, 0}, {35, 70, 90, 45}, 40, TAG(LEAD), FX(0, 20, 20, 40), PAT(6)},
+    /* (YELL 0.0.4: was BRASS, unused) a slow tenor sax after Bohren & der Club of Gore: a saw and its breath, the
+     * filter's bite, a delayed vibrato and glide (engines.c PRESET_XMOD), a long dark room */
+    {"GORE SAX", {0, 3, 30, 18, 52, 18, 25, 0}, {55, 75, 105, 40}, 20, 1 | TAG(LEAD), FX(0, 0, 30, 95), PAT(4)},
     {"WIND", {0, 0, 0, 90, 30, 90, 0, 0}, {60, 90, 60, 80}, 50, TAG(FX), FX(0, 30, 30, 70), PAT(5)},
     {"STRINGS", {0, 25, 64, 0, 70, 10, 0, 0}, {70, 90, 115, 90}, 5, TAG(PAD), FX(0, 60, 20, 70), PAT(5)},
     /* (JIANT 0.4: TRIO's, folded in) SYNC (ratio 1 + 11/16), RING (1 + 18/16), SAW3 (9 ct a side) */
@@ -305,6 +307,15 @@ static const preset_t ANALOG_PRESETS[] = {
     {"IND GTR", {0, 12, 64, 10, 74, 25, 90, -12}, {0, 73, 0, 30}, 35, TAG(PLUCK), FX(120, 0, 0, 8), PAT(2)},
     {"FUZZ GTR", {7, 20, 64, 8, 96, 10, 100, 0}, {3, 95, 110, 50}, 10, TAG(PLUCK), FX(115, 20, 20, 55), PAT(5)},
     {"LEAD GTR", {0, 4, 40, 4, 100, 30, 70, 12}, {2, 90, 115, 45}, 15, 1 | TAG(LEAD), FX(100, 15, 45, 35), PAT(4)},
+    /* (YELL 0.0.4) ambient and downtempo after Bohren & der Club of Gore, and the martial winds (Death in June's
+     * trumpets, war horns), last in the list (no stored number moves), shown after the guitars (ui.c ANALOG_ORDER).
+     * DOOM BASS: a round upright, slow; MELLO STR: tape strings; AMB DRONE: a long breathing drone an octave down;
+     * BUGLE: a bright military call, no vibrato; LOW HORNS: a horn section an octave down, for chords */
+    {"DOOM BASS", {2, 0, 0, 0, 34, 10, 6, 0}, {0, 80, 40, 45}, 18, 1 | TAG(BASS), FX(0, 0, 10, 35), PAT(2)},
+    {"MELLO STR", {7, 14, 64, 6, 46, 8, 0, 0}, {55, 90, 110, 80}, 6, TAG(PAD), FX(0, 45, 20, 85), PAT(5)},
+    {"AMB DRONE", {4, 24, 64, 14, 36, 35, 0, -12}, {110, 100, 120, 120}, 0, TAG(PAD), FX(0, 70, 40, 120), PAT(5)},
+    {"BUGLE", {0, 4, 30, 8, 70, 12, 15, 0}, {37, 70, 100, 35}, 28, 1 | TAG(LEAD), FX(0, 0, 25, 70), PAT(4)},
+    {"LOW HORNS", {7, 10, 64, 4, 40, 10, 10, -12}, {57, 80, 105, 60}, 22, TAG(PAD), FX(0, 25, 20, 90), PAT(5)},
 };
 
 static const engine_t ENG_ANALOG = {

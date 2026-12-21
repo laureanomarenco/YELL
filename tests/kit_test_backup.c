@@ -367,6 +367,184 @@ static void build(uint32_t gi, uint32_t k)
     snprintf(proj_name, sizeof proj_name, "%s %s", g->tag, SEC[k]);
 }
 
+/* ------------------------------------------------- (YELL 0.0.4) the presets' songs --- */
+/* `presets`: song 1 GORE (ambient and downtempo after Bohren & der Club of Gore: slow, ACOUSTIC kit), song 2 WIND (the
+ * winds: Death in June's trumpets, war horns: a march, INDUSTRIAL kit). Every new or changed preset sounds in a full
+ * part, alone in C (one a bar), and in D without drums */
+static const char *const PTAG[2] = {"GORE", "WIND"};
+static const char *const PSEC[2][4] = {{"A NOCHE", "B DOWN", "C KEYS", "D DRONE"}, {"A MARCH", "B CALLS", "C SOLO", "D LENTO"}};
+#define PR_A(n) ENGI_ANALOG, ANALOG_AMB + (n)
+static const uint8_t ROOTS_M[4] = {A_, F_, C_, G_};
+static void hold_chords(track_t *t, uint32_t from, uint32_t bars, int32_t oct)   /* CHORD on: a triad a bar, held */
+{
+    uint32_t b, c;
+    uint8_t n[4];
+    for (b = 0; b < bars; b++) {
+        c = chord_of(t, (uint32_t)((int32_t)ROOTS_M[(from + b) % 4u] + 12 * oct), n);
+        notes_at(t, (from + b) * 16u, 16, n, c);
+    }
+}
+static void long_roots(track_t *t, uint32_t from, uint32_t bars, int32_t oct, uint32_t len)   /* the roots, len steps each */
+{
+    uint32_t b, s;
+    for (b = 0; b < bars; b++)
+        for (s = 0; s < 16u; s += len)
+            note_at(t, (from + b) * 16u + s, len, (uint32_t)((int32_t)ROOTS_M[(from + b) % 4u] + 12 * oct));
+}
+static void slow_melody(track_t *t, uint32_t from, uint32_t bars, int32_t oct)    /* lead_part's line, where asked */
+{
+    static const uint8_t M[][3] = {
+        {0, 6, 76}, {6, 2, 74}, {8, 8, 72}, {16, 10, 69}, {28, 4, 72},
+        {32, 6, 67}, {38, 2, 69}, {40, 8, 72}, {48, 12, 71}, {60, 4, 67}};
+    uint32_t i;
+    for (i = 0; i < sizeof M / sizeof M[0]; i++)
+        if (M[i][0] >= (from % 4u) * 16u && M[i][0] < (from % 4u + bars) * 16u)
+            note_at(t, from * 16u + M[i][0] - (from % 4u) * 16u, M[i][1], (uint32_t)((int32_t)M[i][2] + 12 * oct));
+}
+static void fanfare(track_t *t, uint32_t from, uint32_t bars, int32_t oct, int call)   /* triad tones, a march's rhythm */
+{
+    static const uint8_t F[][3] = {{0, 2, 0}, {2, 1, 0}, {3, 1, 0}, {4, 4, 1}, {8, 3, 2}, {11, 1, 1}, {12, 4, 0}};
+    static const uint8_t B[][3] = {{0, 1, 0}, {1, 1, 0}, {2, 2, 1}, {4, 2, 2}, {6, 2, 1}, {8, 6, 2}, {14, 2, 0}};
+    uint32_t b, i, c;
+    uint8_t n[4];
+    for (b = 0; b < bars; b++) {
+        c = chord_of(t, (uint32_t)((int32_t)ROOTS_M[(from + b) % 4u] + 12 * oct), n);
+        for (i = 0; i < 7u; i++) {
+            const uint8_t *e = call ? B[i] : F[i];
+            note_at(t, (from + b) * 16u + e[0], e[1], n[e[2] % c]);
+        }
+    }
+}
+static void horn_call(track_t *t, uint32_t from, uint32_t bars, int32_t oct)   /* long tones: the root, then the fifth */
+{
+    uint32_t b, c;
+    uint8_t n[4];
+    for (b = 0; b < bars; b++) {
+        c = chord_of(t, (uint32_t)((int32_t)ROOTS_M[(from + b) % 4u] + 12 * oct), n);
+        note_at(t, (from + b) * 16u, 8, n[0]);
+        note_at(t, (from + b) * 16u + 8u, 8, n[2 % c]);
+    }
+}
+static void p_drums(track_t *t, uint32_t song, uint32_t from, uint32_t bars, int full)
+{
+    uint32_t b, s, h;
+    for (b = from; b < from + bars; b++)
+        for (s = 0; s < 16u; s++) {
+            if (!song) {                             /* GORE: half time, a brushed feel; DOWN: a slow break */
+                h = (s == 0u ? K : 0u) | (s == 8u ? S : 0u);
+                if (full) h |= (s % 4u == 0u ? HC : 0u) | (s == 10u ? K : 0u) | (b == 3u && s == 14u ? HO : 0u) |
+                               (s == 6u && b % 2u ? R : 0u);
+            } else {                                 /* WIND: a march: kick on 1 and 3, the snare's drag, toms */
+                h = (s == 0u || s == 8u ? K : 0u) | (s == 4u || s == 12u ? S : 0u);
+                if (full) h |= (s == 14u || s == 15u ? S : 0u) | (s == 2u || s == 10u ? T : 0u) | (b == 0u && s == 0u ? B : 0u) |
+                               (s % 2u == 0u && s != 4u && s != 12u ? HC : 0u);
+            }
+            drums_at(t, b * 16u + s, h, s == 0u ? K : 0u);
+        }
+}
+static void build_p(uint32_t si, uint32_t k)
+{
+    track_t *td = &trk[0], *tb = &trk[1], *tl = &trk[2], *tc = &trk[3], *ta = &trk[4], *tx = &trk[5];
+    uint32_t i;
+    system_init();
+    for (i = 0; i < NTRK; i++) clear_steps(&trk[i]);
+    if (si == 0u) {                                  /* GORE, 66 BPM */
+        song.g[G_BPM] = 66;
+        sound(td, ENGI_DRUM, 9);                     /* ACOUSTIC */
+        dx_kit_load(9);
+        sound(tb, PR_A(0));                          /* DOOM BASS */
+        sound(tl, ENGI_ANALOG, 25);                  /* GORE SAX */
+        sound(tc, ENGI_FM6, FM6_AMB);                /* GORE RHODES */
+        sound(ta, ENGI_FM6, FM6_AMB + 1u);           /* NOIR VIBES */
+        sound(tx, PR_A(1));                          /* MELLO STR */
+        chord_on(tc); chord_on(tx);
+        switch (k) {
+        case 0:                                      /* A: the sax over the Rhodes, vibes, strings, half time */
+            p_drums(td, 0, 0, 4, 0);
+            long_roots(tb, 0, 4, -2, 8);
+            slow_melody(tl, 0, 4, -1);
+            hold_chords(tc, 0, 4, 0);
+            arp_on(ta, 1, 2); chord_on(ta);
+            for (i = 0; i < 4u; i++) { uint8_t n[4]; uint32_t c = chord_of(ta, ROOTS_M[i] + 12u, n); arp_write(ta, i * 16u, 16, n, c, 2, 2); }
+            hold_chords(tx, 0, 4, -1);
+            break;
+        case 1:                                      /* B: downtempo: FLUGEL, DOWN KEYS, AMB DRONE, the slow break */
+            sound(tl, ENGI_PHASE, PHASE_AMB + 1u);   /* FLUGEL */
+            sound(tc, ENGI_PHASE, PHASE_AMB);        /* DOWN KEYS */
+            sound(tx, PR_A(2));                      /* AMB DRONE */
+            chord_on(tc); chord_on(tx);
+            p_drums(td, 0, 0, 4, 1);
+            long_roots(tb, 0, 4, -2, 4);
+            slow_melody(tl, 0, 4, 0);
+            for (i = 0; i < 4u; i++) { uint8_t n[4]; uint32_t c = chord_of(tc, ROOTS_M[i], n); notes_at(tc, i * 16u, 3, n, c); notes_at(tc, i * 16u + 6u, 2, n, c); notes_at(tc, i * 16u + 10u, 4, n, c); }
+            long_roots(tx, 0, 4, -1, 16);
+            break;
+        case 2:                                      /* C: the keys alone, a bar each: RHODES, VIBES, DOWN KEYS, MELLO */
+            sound(tb, ENGI_PHASE, PHASE_AMB);        /* (T2 for DOWN KEYS here) */
+            chord_on(tb);
+            hold_chords(tc, 0, 1, 0);
+            { uint8_t n[4]; uint32_t c = chord_of(ta, ROOTS_M[1] + 12u, n); arp_write(ta, 16, 16, n, c, 2, 2); }
+            hold_chords(tb, 2, 1, 0);
+            hold_chords(tx, 3, 1, -1);
+            break;
+        default:                                     /* D: AMB DRONE and DOOM BASS, no drums */
+            sound(tx, PR_A(2));
+            long_roots(tx, 0, 4, -1, 16);
+            long_roots(tb, 0, 4, -2, 8);
+            break;
+        }
+    } else {                                         /* WIND, 92 BPM */
+        song.g[G_BPM] = 92;
+        sound(td, ENGI_DRUM, 8);                     /* INDUSTRIAL */
+        dx_kit_load(8);
+        sound(tb, PR_A(0));                          /* DOOM BASS */
+        sound(tl, ENGI_PHASE, 4);                    /* WAR TRUMPET */
+        sound(tc, PR_A(4));                          /* LOW HORNS */
+        sound(ta, PR_A(3));                          /* BUGLE */
+        sound(tx, ENGI_FM6, 3);                      /* WAR HORN */
+        chord_on(tc);
+        switch (k) {
+        case 0:                                      /* A: the march, the trumpet's fanfare, the horns' chords and calls */
+            p_drums(td, 1, 0, 4, 1);
+            long_roots(tb, 0, 4, -2, 8);
+            fanfare(tl, 0, 4, 0, 0);
+            hold_chords(tc, 0, 4, -1);
+            horn_call(tx, 0, 4, 0);
+            break;
+        case 1:                                      /* B: the bugle's calls, the sax and the horns under them */
+            sound(tl, ENGI_ANALOG, 25);              /* GORE SAX */
+            p_drums(td, 1, 0, 4, 0);
+            long_roots(tb, 0, 4, -2, 8);
+            fanfare(ta, 0, 4, 0, 1);
+            slow_melody(tl, 0, 4, -1);
+            hold_chords(tc, 0, 4, -1);
+            break;
+        case 2:                                      /* C: alone, a bar each: TRUMPET, WAR HORN, BUGLE, LOW HORNS */
+            fanfare(tl, 0, 1, 0, 0);
+            horn_call(tx, 1, 1, 0);
+            fanfare(ta, 2, 1, 0, 1);
+            hold_chords(tc, 3, 1, -1);
+            break;
+        default:                                     /* D: slow: GORE SAX, then FLUGEL, over MELLO STR, no drums */
+            sound(tl, ENGI_ANALOG, 25);
+            sound(ta, ENGI_PHASE, PHASE_AMB + 1u);
+            sound(tx, PR_A(1));
+            chord_on(tx);
+            slow_melody(tl, 0, 2, -1);
+            slow_melody(ta, 2, 2, 0);
+            hold_chords(tx, 0, 4, -1);
+            break;
+        }
+    }
+    for (i = 0; i < NTRK; i++) pat_sig[i] = steps_sig(&trk[i]);
+    chain_config.count = 4;
+    for (i = 0; i < 4u; i++) { chain_config.row[i].slot = (uint8_t)i; chain_config.row[i].bars = 4; }
+    SONG_END(&chain_config) = SONG_FOREVER;
+    snprintf(proj_name, sizeof proj_name, "%s %s", PTAG[si], PSEC[si][k]);
+}
+static int pmode;                                    /* `presets`: the songs above, not the kits' */
+static const char *stag(uint32_t s) { return pmode ? PTAG[s] : G[s].tag; }
+
 /* ------------------------------------------------------------ the archive --- */
 #define NOBJ 43u
 static uint8_t obj[NOBJ][4096];
@@ -457,7 +635,8 @@ int main(int argc, char **argv)
     char path[1024];
     uint32_t i, s, k, fail = 0, ns;
     if (argc < 3) { fprintf(stderr, "usage: kit_test_backup BASE_DIR OUT_DIR [empty]\n"); return 2; }
-    ns = argc > 3 && !strcmp(argv[3], "empty") ? 0u : 4u;   /* the songs made */
+    pmode = argc > 3 && !strcmp(argv[3], "presets");
+    ns = argc > 3 && !strcmp(argv[3], "empty") ? 0u : pmode ? 2u : 4u;   /* the songs made */
     for (i = 0; i < NOBJ; i++) obj_id[i] = ED_BK_IDS[i];
     for (i = 0; i < 5u; i++) load_base(argv[1], (uint32_t[]){1, 6, 7, 8, 9}[i]);
     if (!obj_len[obj_ix(1)]) { fprintf(stderr, "the base has no settings (object 1)\n"); return 1; }
@@ -477,9 +656,9 @@ int main(int argc, char **argv)
     for (s = 0; s < ns; s++)
         for (k = 0; k < 4u; k++) {
             int o = obj_ix(ED_BK_SONG + s * 4u + k);
-            build(s, k);
+            if (pmode) build_p(s, k); else build(s, k);
             project_capture(&q);
-            if (!proj_pack(&st, &q)) { fprintf(stderr, "%s %s: does not fit\n", G[s].tag, SEC[k]); return 1; }
+            if (!proj_pack(&st, &q)) { fprintf(stderr, "%s %s: does not fit\n", stag(s), SEC[k]); return 1; }
             obj_len[o] = sizeof st;
             memcpy(obj[o], &st, sizeof st);
             if (k == 0u && s == 0u) { obj_len[obj_ix(0)] = sizeof st; memcpy(obj[obj_ix(0)], &st, sizeof st); }
@@ -544,9 +723,9 @@ int main(int argc, char **argv)
         for (k = 0; k < 4u; k++) {
             int o = obj_ix(ED_BK_SONG + s * 4u + k);
             uint32_t starts[NTRK], most[NTRK];
-            if (!proj_import(&q, obj[o], (int)obj_len[o])) { printf("%s %s: import FAIL\n", G[s].tag, SEC[k]); fail++; continue; }
-            snprintf(path, sizeof path, "%s/wav/%u_%s_%s.wav", argv[2], s + 1u, G[s].tag, SEC[k]);
-            if (render(&q, path, starts, most)) { printf("%s %s: render FAIL\n", G[s].tag, SEC[k]); fail++; continue; }
+            if (!proj_import(&q, obj[o], (int)obj_len[o])) { printf("%s %s: import FAIL\n", stag(s), SEC[k]); fail++; continue; }
+            snprintf(path, sizeof path, "%s/wav/%u_%s_%s.wav", argv[2], s + 1u, stag(s), SEC[k]);
+            if (render(&q, path, starts, most)) { printf("%s %s: render FAIL\n", stag(s), SEC[k]); fail++; continue; }
             printf("song %u %-12.12s BPM %3d |", s + 1u, q.name, q.g[G_BPM]);
             for (i = 0; i < NTRK; i++) {
                 const engine_t *e = ENGINES[q.t[i].engine % NENGINES];
@@ -555,6 +734,6 @@ int main(int argc, char **argv)
             }
             printf("\n");
         }
-    printf("%s\n", fail ? "KIT TEST BACKUP FAILED" : "kit test backup ok");
+    printf("%s\n", fail ? "KIT TEST BACKUP FAILED" : pmode ? "preset test backup ok" : "kit test backup ok");
     return fail ? 1 : 0;
 }

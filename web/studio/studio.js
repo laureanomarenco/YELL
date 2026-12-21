@@ -516,7 +516,7 @@ const SITE = ROOT !== null ? `${ROOT}/` : "https://juanjiant-bit.github.io/";
  * generator's radio, GEN being out of YELL; the ports) are left out (YELL_OFF) */
 const YELL_SITE = "https://laureanomarenco.github.io/YELL/";
 const YELL_BASE = location.protocol.startsWith("http") ? new URL("../", location.href).href : YELL_SITE;
-const YELL_OFF = ["proj", "wt", "smp", "radio", "ports"];
+const YELL_OFF = ["proj", "wt", "smp", "radio", "ports", "rescue"];   /* (YELL 0.0.4: rescue, its files not here) */
 const TOOLS = {
   fm: { base: YELL_BASE, installer: "webapp/installer/", editor: "webapp/editor/", emu: "emu/" },
   byte: { base: `${SITE}JIANT-BYTE/`, installer: "webapp/installer/", editor: "webapp/editor/", emu: "emu/" },
