@@ -142,6 +142,10 @@ static uint32_t render_en(uint32_t lyr, const char *text, int cached, int32_t *o
     host_tracks_init();
     host_preset(&trk[0], eng_voice(), (uint32_t)preset_of("SINGER EN"));
     trk[0].p[P_CHOR] = trk[0].p[P_DLY] = trk[0].p[P_REV] = 0;   /* (dry: the FX lines carry nothing over) */
+    memset(dist_w, 0, sizeof dist_w);                    /* (YELL 0.0.5) from silence: no DIST blend, filter or COMP state left */
+    memset(tf_ic, 0, sizeof tf_ic), memset(tf_on, 0, sizeof tf_on);   /* by an earlier render (the demos' shouts: DIST, HP, COMP) */
+    memset(comp_env, 0, sizeof comp_env);
+    memset(comp_g, 0, sizeof comp_g);
     trk[0].p[P_VLANG] = LG_EN;
     lyr_set(0, text);
     trk[0].p[P_VLYR] = (int16_t)lyr;
