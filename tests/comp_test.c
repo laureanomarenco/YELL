@@ -49,9 +49,10 @@ int main(void)
             set_engine_of(&trk[1], e);
             apply_preset_to(&trk[1], i);
             ok &= e == ENGI_ANALOG && i >= ANALOG_GTR && i < ANALOG_AMB ? trk[1].p[P_COMP] == 127 - PRESET_XFX[i - ANALOG_GTR].comp :
+                  e == 5u && i >= FORMANT_SHOUT ? trk[1].p[P_COMP] == 127 - PRESET_XFX[6u + i - FORMANT_SHOUT].comp :   /* (YELL 0.0.5) */
                   trk[1].p[P_COMP] == 127;
         }
-    ccheck("every factory preset starts with COMP off (YELL 1.5.1: but the guitars, engines.c PRESET_XFX)", ok);
+    ccheck("every factory preset starts with COMP off (YELL 1.5.1: but the guitars and, 0.0.5, the shouts, engines.c PRESET_XFX)", ok);
     ui_power_on();
     for (t = 0, ok = 1; t < NTRK; t++) ok &= trk[t].p[P_COMP] == 127;
     ccheck("the power-on project: COMP off on every track", ok);

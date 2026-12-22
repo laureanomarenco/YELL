@@ -371,8 +371,9 @@ static void build(uint32_t gi, uint32_t k)
 /* `presets`: song 1 GORE (ambient and downtempo after Bohren & der Club of Gore: slow, ACOUSTIC kit), song 2 WIND (the
  * winds: Death in June's trumpets, war horns: a march, INDUSTRIAL kit). Every new or changed preset sounds in a full
  * part, alone in C (one a bar), and in D without drums */
-static const char *const PTAG[2] = {"GORE", "WIND"};
-static const char *const PSEC[2][4] = {{"A NOCHE", "B DOWN", "C KEYS", "D DRONE"}, {"A MARCH", "B CALLS", "C SOLO", "D LENTO"}};
+static const char *const PTAG[3] = {"GORE", "WIND", "SHOUT"};
+static const char *const PSEC[3][4] = {{"A NOCHE", "B DOWN", "C KEYS", "D DRONE"}, {"A MARCH", "B CALLS", "C SOLO", "D LENTO"},
+                                        {"A PUNK", "B EBM", "C VOCES", "D INDUST"}};   /* (YELL 0.0.5) */
 #define PR_A(n) ENGI_ANALOG, ANALOG_AMB + (n)
 static const uint8_t ROOTS_M[4] = {A_, F_, C_, G_};
 static void hold_chords(track_t *t, uint32_t from, uint32_t bars, int32_t oct)   /* CHORD on: a triad a bar, held */
@@ -492,6 +493,54 @@ static void build_p(uint32_t si, uint32_t k)
             long_roots(tx, 0, 4, -1, 16);
             long_roots(tb, 0, 4, -2, 8);
             break;
+        }
+    } else if (si == 2u) {                           /* (YELL 0.0.5) SHOUT: the shouted voices; INDUSTRIAL's kit */
+        static const uint8_t SH[4] = {0, 4, 8, 12};  /* a syllable a beat */
+        song.g[G_BPM] = 132;
+        sound(td, ENGI_DRUM, k == 1u ? 3u : k == 3u ? 8u : 1u);   /* ELECTROPUNK, EBM FACTORY, INDUSTRIAL */
+        dx_kit_load(k == 1u ? 3u : k == 3u ? 8u : 1u);
+        sound(tb, ENGI_ANALOG, k == 1u ? 12u : 4u);  /* EBM BASS, PUNK BASS */
+        sound(tl, 5u, k == 1u ? FORMANT_SHOUT + 3u : FORMANT_SHOUT);   /* EBM BARK, PUNK SHOUT */
+        sound(tc, 5u, k == 1u ? FORMANT_SHOUT + 4u : FORMANT_SHOUT + 1u);   /* SCREAM, GANG OI */
+        sound(ta, 5u, FORMANT_SHOUT + 2u); /* GRITO ES */
+        sound(tx, ENGI_ANALOG, ANALOG_GTR);          /* PUNK GTR */
+        switch (k) {
+        case 0:                                      /* A: punk: the shout on the beats of bars 1 and 3, the gang's OI in 2 and 4 */
+            for (i = 0; i < 4u; i++) {
+                uint32_t b, s2;
+                for (s2 = 0; s2 < 16u; s2++)
+                    drums_at(td, i * 16u + s2, (s2 % 4u == 0u || s2 == 10u ? K : 0u) | (s2 == 4u || s2 == 12u ? S : 0u) | (s2 % 2u ? HC : 0u), K);
+                for (b = 0; b < 16u; b += 2u) note_at(tb, i * 16u + b, 1, ROOTS_M[i] - 24u);
+                for (b = 0; b < 16u; b += 4u) note_at(tx, i * 16u + b, 3, ROOTS_M[i] - 12u);
+                for (b = 0; b < 4u; b++) note_at(i % 2u ? tc : tl, i * 16u + SH[b], 2, i % 2u ? 64u : 67u);
+            }
+            break;
+        case 1:                                      /* B: EBM: the bark on the beats, a scream across bar 4 */
+            for (i = 0; i < 4u; i++) {
+                uint32_t b, s2;
+                for (s2 = 0; s2 < 16u; s2++)
+                    drums_at(td, i * 16u + s2, (s2 % 4u == 0u ? K : 0u) | (s2 == 4u || s2 == 12u ? S : 0u) | (s2 % 4u == 2u ? HC : 0u), K);
+                for (b = 0; b < 16u; b++) note_at(tb, i * 16u + b, 1, (b % 4u == 3u ? 12u : 0u) + ROOTS_M[i] - 24u);
+                if (i < 3u) for (b = 0; b < 3u; b++) note_at(tl, i * 16u + SH[b], 2, 52);
+            }
+            note_at(tc, 48, 14, 64);
+            break;
+        case 2:                                      /* C: the voices alone, a bar each: SHOUT, GANG OI, GRITO, BARK (and SCREAM) */
+            for (i = 0; i < 4u; i++) note_at(tl, SH[i], 2, 67);
+            for (i = 0; i < 4u; i++) note_at(tc, 16u + SH[i], 2, 64);
+            for (i = 0; i < 3u; i++) note_at(ta, 32u + SH[i], 3, 67);
+            sound(tx, 5u, FORMANT_SHOUT + 3u);
+            for (i = 0; i < 3u; i++) note_at(tx, 48u + SH[i], 2, 52);
+            break;
+        default: {                                   /* D: INDUSTRIAL's sounds alone, half a bar each (as the kits' C) */
+            uint32_t s2;
+            for (i = 0; i < 8u; i++)
+                for (s2 = 0; s2 < 8u; s2++) {
+                    uint32_t on = i == 3u ? 1u : i == 4u ? s2 % 4u == 0u : i == 7u ? s2 == 0u : s2 % 2u == 0u;
+                    drums_at(td, i * 8u + s2, on ? 1u << i : 0u, s2 == 6u ? 1u << i : 0u);
+                }
+            break;
+        }
         }
     } else {                                         /* WIND, 92 BPM */
         song.g[G_BPM] = 92;
@@ -636,7 +685,7 @@ int main(int argc, char **argv)
     uint32_t i, s, k, fail = 0, ns;
     if (argc < 3) { fprintf(stderr, "usage: kit_test_backup BASE_DIR OUT_DIR [empty]\n"); return 2; }
     pmode = argc > 3 && !strcmp(argv[3], "presets");
-    ns = argc > 3 && !strcmp(argv[3], "empty") ? 0u : pmode ? 2u : 4u;   /* the songs made */
+    ns = argc > 3 && !strcmp(argv[3], "empty") ? 0u : pmode ? 3u : 4u;   /* the songs made */
     for (i = 0; i < NOBJ; i++) obj_id[i] = ED_BK_IDS[i];
     for (i = 0; i < 5u; i++) load_base(argv[1], (uint32_t[]){1, 6, 7, 8, 9}[i]);
     if (!obj_len[obj_ix(1)]) { fprintf(stderr, "the base has no settings (object 1)\n"); return 1; }

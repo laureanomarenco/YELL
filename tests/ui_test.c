@@ -826,6 +826,22 @@ static int test_init_dry(void)
         ok &= TSEL->p[P_LD_PIT] == TP[P_LD_PIT].def && TSEL->p[P_LRATE] == TP[P_LRATE].def && TSEL->p[P_GLIDE] == TP[P_GLIDE].def &&
               TSEL->p[P_LD_AMP] == TP[P_LD_AMP].def;
         bad += check("(YELL 0.0.4) GORE SAX: its vibrato and glide; the next preset back to the defaults", ok);
+        {   /* (YELL 0.0.5) the shouted voices: VOICE's last five, shown first; distorted; a shout's words in TEXT */
+            uint8_t e0 = TSEL->engine;
+            uint32_t k = (uint32_t)(TSEL - trk);
+            set_engine_of(TSEL, 5);
+            TSEL->engine = TSEL->eng_req;
+            apply_preset_to(TSEL, FORMANT_SHOUT);
+            ok = !strcmp(ENG_FORMANT.presets[FORMANT_SHOUT].name, "PUNK SHOUT") && !strcmp(ENG_FORMANT.presets[FORMANT_SHOUT + 4u].name, "SCREAM") &&
+                 !strcmp(ENG_FORMANT.presets[14].name, "WHISPER JA") && preset_nth(&ENG_FORMANT, 0) == FORMANT_SHOUT &&
+                 preset_nth(&ENG_FORMANT, 5) == 0u && TSEL->p[P_VLYR] == 0 && TSEL->p[P_VLANG] == LG_EN &&
+                 !strcmp(lyr_txt[k], "HEY OI HEY OI") && TSEL->p[P_DIST] > 0 && TSEL->p[P_DTYPE] == 5;
+            apply_preset_to(TSEL, 1u);                   /* VOX LEAD: the DIST TYPE back */
+            ok &= TSEL->p[P_DTYPE] == TP[P_DTYPE].def;
+            bad += check("(YELL 0.0.5) shouted voices: appended, shown first, AMP / HARD, their words in the track's TEXT", ok);
+            set_engine_of(TSEL, e0);
+            TSEL->engine = TSEL->eng_req;
+        }
     }
     {
         int32_t o[2u * CTL], pk = 0;

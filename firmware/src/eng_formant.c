@@ -442,6 +442,15 @@ static const preset_t FORMANT_PRESETS[] = {
     {"SCAT EN", {0, 64, 0, 0, 96, 4, 76, 0}, {16, 60, 100, 60}, 0, 1 | TAG(VOX), FX(0, 0, 35, 30), PAT(4), WORDS(LG_EN, 17)},
     {"ROBOT EN", {0, 64, 0, -3, 127, 0, 90, 0}, {2, 65, 120, 56}, 0, 1 | TAG(VOX), FX(10, 10, 35, 30), PAT(4), WORDS(LG_EN, 6)},
     {"WHISPER JA", {0, 64, 0, 3, 50, 120, 52, 0}, {40, 90, 110, 80}, 0, TAG(VOX), FX(0, 40, 30, 70), PAT(5), WORDS(LG_JA, 7)},
+    /* (YELL 0.0.5) shouted voices for punk and EBM, last (no stored number moves), shown first (ui.c FORMANT_ORDER):
+     * the source all buzz, breath for the rasp, wide formants (Q low), strained a little up (SHIFT), short, into the
+     * DIST (engines.c PRESET_XFX: AMP or HARD); the words a shout's (TEXT, engines.c PRESET_TXT: put in the track's
+     * lyric as the preset loads; EDIT > WORDS changes it). SCREAM: no words, an open vowel, wandering (RAND) */
+    {"PUNK SHOUT", {0, 64, 0, 2, 127, 40, 40, 0}, {2, 60, 100, 30}, 0, 1 | TAG(VOX), FX(80, 0, 10, 20), PAT(4), WORDS(LG_EN, 0)},
+    {"GANG OI", {0, 64, 0, 0, 120, 50, 35, 0}, {2, 55, 90, 30}, 0, TAG(VOX), FX(60, 45, 10, 35), PAT(4), WORDS(LG_EN, 0)},
+    {"GRITO ES", {0, 64, 0, 2, 127, 45, 38, 0}, {2, 60, 100, 30}, 0, 1 | TAG(VOX), FX(80, 0, 10, 25), PAT(4), WORDS(LG_ES, 0)},
+    {"EBM BARK", {0, 64, 0, -3, 127, 20, 70, 0}, {1, 55, 110, 20}, 0, 1 | TAG(VOX), FX(90, 0, 25, 15), PAT(4), WORDS(LG_EN, 0)},
+    {"SCREAM", {0, 20, 0, 3, 127, 95, 30, 50}, {4, 70, 110, 40}, 0, 1 | TAG(VOX), FX(100, 0, 15, 35), PAT(4)},
 };
 
 static const engine_t ENG_FORMANT = {

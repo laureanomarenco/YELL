@@ -958,8 +958,11 @@ static void check_presets(void)
     for (k = getenv("VDC") ? 0u : 7u; k < ENG_FORMANT.npresets; k++) {   /* (VDC: the vowel presets too, for comparison) */
         double m = 0, r;
         uint32_t i, j, live = 0;
+        if (!(ENG_FORMANT.presets[k].xp & 3u))          /* (YELL 0.0.5) a vowel preset after the words (SCREAM: RAND) */
+            continue;
         vsetup((int32_t)k, 0, "la sol mar canta");
         trk[0].p[P_VLYR] = ENG_FORMANT.presets[k].xp >> 2;
+        trk[0].p[P_COMP] = 127, trk[0].p[P_HCUT] = 0;   /* (YELL 0.0.5) the voice: not the shouts' COMP and HP (their state carries on) */
         for (j = 0; j < 4u; j++) {
             trk_note_on(&trk[0], 60 + j * 2u, 100);
             vrender(y + j * (FS / 2), FS / 2);
@@ -980,6 +983,7 @@ static void check_presets(void)
             static double z[FS];
             vsetup((int32_t)k, 0, "la sol mar canta");
             trk[0].p[P_VLYR] = ENG_FORMANT.presets[k].xp >> 2;
+            trk[0].p[P_COMP] = 127, trk[0].p[P_HCUT] = 0;
             trk_note_on(&trk[0], 60, 100);
             vrender(z, FS / 2);
             okr &= !memcmp(z, y, (FS / 2) * sizeof z[0]);

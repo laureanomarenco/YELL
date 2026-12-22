@@ -9,6 +9,7 @@
  *   HATS   centre over 7 kHz, 1.5 .. 5 kHz (a distorted guitar's fizz, a voice's presence) 10 dB down or more
  *   TOM    centre under 700 Hz
  *   BELL   an air hit (as NOISE WIND): noise only, 1.5 .. 5 kHz 5 dB down or more, ringing 250 ms or more
+ * (YELL 0.0.5) INDUSTRIAL (DX_KITS 8) too: KICK, SNARE, CLAP, TOM as above (its snare and clap were hisses, its kick a clang);
  * and the start kit (DX_KIT_INIT, its LAYERs and SENDs) is POST PUNK's, as the factory list has it.
  *   cc -O1 -w -Ibuild/gen -Ifirmware/src -Itests -o build/host/kit_test tests/kit_test.c -lm */
 #define UI_TEST_NO_MAIN 1
@@ -106,6 +107,13 @@ int main(void)
         kcheck(w, L[DV_BELL].a[DXP_NOISE] == 127 && L[DV_BELL].b[DXP_NOISE] == 127 && bell.mid < -5 && bell.t30 >= 250);
         if (k == 3u)
             kcheck("EBM FACTORY: the kick lower and darker (under 90 Hz, 1.5 .. 5 kHz 30 dB down)", kick.cen < 90 && kick.mid < -30);
+    }
+    {   /* (YELL 0.0.5) INDUSTRIAL (DX_KITS 8, JIANT's): its snare and clap were a ~8.8 / ~7.7 kHz hiss, its kick a ~700 Hz clang */
+        feat_t kick = strike(8, 36), sn = strike(8, 38), cl = strike(8, 39), tom = strike(8, 45);
+        printf("kit: %-12s KICK %4.0f Hz SNARE %4.0f Hz (body %.0f) CLAP %4.0f TOM %3.0f\n", "INDUSTRIAL", kick.cen, sn.cen, sn.body, cl.cen, tom.cen);
+        kcheck("INDUSTRIAL (YELL 0.0.5): KICK low, SNARE a snare with a body, CLAP hands, TOM a tom",
+               !strcmp(DRUM_PRESETS[8].name, "INDUSTRIAL") && kick.cen < 130 && sn.cen > 1500 && sn.cen < 5000 && sn.body > -22 &&
+               cl.cen > 800 && cl.cen < 5000 && tom.cen < 700);
     }
     kcheck("the start kit (DX_KIT_INIT, its LAYERs, its SENDs) is POST PUNK's (DX_KITS 2)",
            !memcmp(DX_KIT_DEF, DX_KITS[2].lane, sizeof DX_KIT_DEF) && !memcmp(DX_LAY_DEF, DX_KITS[2].lay, sizeof DX_LAY_DEF) &&

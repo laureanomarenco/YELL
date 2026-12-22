@@ -504,11 +504,12 @@ static const dx_kit_t DX_KITS[] = {
         },
         {0, 9, 0, 9, 9, 0, 5, 11}, {0, 202, 202, 0, 0, 0, 0, 0},   /* the layers; the sends (bus << 6 | amount) */
     },
-    {   /* INDUSTRIAL */
+    {   /* INDUSTRIAL; (YELL 0.0.5, as EBM FACTORY in 0.0.1) a snare and a clap with a body (were a ~8.8 and ~7.7 kHz
+         * hiss), the kick a driven FM thud (was a ~700 Hz clang) */
         {
-            {DX_MODE(DXW_FM, DXF_LP, 1) | DX_DRIVE, {7, 104, 80, 18, 64}, {12, 127, 96, 24, 104}},   /* KICK */
-            {DX_MODE(DXW_METAL, DXF_HP, 0), {42, 54, 64, 102, 124}, {48, 42, 76, 126, 104}},   /* SNARE */
-            {DX_MODE(DXW_SINE, DXF_BP, 0), {60, 0, 54, 127, 108}, {54, 0, 66, 127, 100}},   /* CLAP */
+            {DX_MODE(DXW_FM, DXF_LP, 1) | DX_DRIVE, {5, 20, 80, 2, 6}, {10, 30, 96, 3, 12}},   /* KICK (YELL 0.0.5: darker) */
+            {DX_MODE(DXW_METAL, DXF_BP, 0), {42, 54, 58, 84, 74}, {48, 40, 70, 100, 66}},   /* SNARE (YELL 0.0.5: a metal body) */
+            {DX_MODE(DXW_SINE, DXF_BP, 0), {60, 0, 52, 127, 74}, {54, 0, 62, 127, 66}},   /* CLAP (YELL 0.0.5: hands) */
             {DX_MODE(DXW_METAL, DXF_HP, 0), {100, 0, 32, 106, 127}, {108, 0, 24, 122, 127}},   /* HAT CL */
             {DX_MODE(DXW_METAL, DXF_HP, 0), {100, 0, 76, 106, 127}, {108, 0, 88, 122, 127}},   /* HAT OP */
             {DX_MODE(DXW_SINE, DXF_LP, 1) | DX_DRIVE, {30, 64, 76, 20, 64}, {36, 84, 86, 30, 84}},   /* TOM */

@@ -1306,15 +1306,19 @@ _Static_assert(sizeof ANALOG_ORDER == NELEM(ANALOG_PRESETS) && ANALOG_GTR == 41u
 /* (YELL 0.0.4) PHASE: the genre sounds, DOWN KEYS, FLUGEL, WAR TRUMPET, the rest; FM6: GORE RHODES, NOIR VIBES,
  * WAR HORN (3), the rest */
 static const uint8_t PHASE_ORDER[23] = {0, 1, 2, 3, 20, 21, 22, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19};
+/* (YELL 0.0.5) VOICE: the shouted voices first, then JIANT's */
+static const uint8_t FORMANT_ORDER[20] = {15, 16, 17, 18, 19, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14};
+_Static_assert(sizeof FORMANT_ORDER == NELEM(FORMANT_PRESETS) && FORMANT_SHOUT == 15u, "VOICE's browsing order: every preset once");
 static const uint8_t FM6_ORDER[17] = {15, 16, 3, 0, 1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14};
 _Static_assert(sizeof PHASE_ORDER == NELEM(PHASE_PRESETS) && PHASE_AMB == 20u && sizeof FM6_ORDER == NELEM(FM6_PRESETS) &&
                FM6_AMB == 15u, "PHASE's and FM6's browsing order: every preset once");
 static const uint8_t *preset_order(const engine_t *e, uint32_t *n)
 {
     *n = e == &ENG_LOFI ? sizeof LOFI_ORDER : e == &ENG_ANALOG ? sizeof ANALOG_ORDER : e == &ENG_PHASE ?
-         sizeof PHASE_ORDER : e == &ENG_FM6 ? sizeof FM6_ORDER : 0u;
+         sizeof PHASE_ORDER : e == &ENG_FM6 ? sizeof FM6_ORDER :
+         e == &ENG_FORMANT ? sizeof FORMANT_ORDER : 0u;
     return e == &ENG_LOFI ? LOFI_ORDER : e == &ENG_ANALOG ? ANALOG_ORDER : e == &ENG_PHASE ? PHASE_ORDER :
-           e == &ENG_FM6 ? FM6_ORDER : LOFI_ORDER;   /* (n 0: none) */
+           e == &ENG_FM6 ? FM6_ORDER : e == &ENG_FORMANT ? FORMANT_ORDER : LOFI_ORDER;   /* (n 0: none) */
 }
 static uint32_t preset_rank(const engine_t *e, uint32_t k)
 {

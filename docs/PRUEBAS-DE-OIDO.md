@@ -91,6 +91,7 @@ Otro backup, `YELL-pruebas-presets.json`, con **dos canciones** para los presets
 |---|---|---|---|
 | 1 GORE (ambient, downtempo; Bohren & der Club of Gore) | ACOUSTIC | 66 | A NOCHE, B DOWN, C KEYS, D DRONE |
 | 2 WIND (vientos: trompetas de Death in June, cuernos marciales) | INDUSTRIAL | 92 | A MARCH, B CALLS, C SOLO, D LENTO |
+| 3 SHOUT (voces gritadas para punk y EBM, el kit INDUSTRIAL arreglado) | ELECTROPUNK, EBM FACTORY, INDUSTRIAL | 132 | A PUNK, B EBM, C VOCES, D INDUST |
 
 | Parte | Qué suena |
 |---|---|
@@ -102,6 +103,10 @@ Otro backup, `YELL-pruebas-presets.json`, con **dos canciones** para los presets
 | WIND B CALLS | **BUGLE** (llamadas), GORE SAX, LOW HORNS |
 | WIND C SOLO | sin batería, un compás cada uno: WAR TRUMPET, WAR HORN, BUGLE, LOW HORNS |
 | WIND D LENTO | sin batería: GORE SAX (compases 1-2), FLUGEL (3-4), sobre MELLO STR |
+| SHOUT A PUNK | ELECTROPUNK, PUNK BASS, PUNK GTR; **PUNK SHOUT** ("HEY OI", compases 1 y 3) y **GANG OI** (2 y 4) |
+| SHOUT B EBM | EBM FACTORY, EBM BASS; **EBM BARK** ("MOVE NOW WORK") y un **SCREAM** largo en el compás 4 |
+| SHOUT C VOCES | sin batería, un compás cada uno: PUNK SHOUT, GANG OI, **GRITO ES** ("YA BASTA YA"), EBM BARK |
+| SHOUT D INDUST | el kit **INDUSTRIAL** solo, medio compás cada sonido (como la parte C de los kits): bombo, caja, aplauso, hats, tom, rim, plato |
 
 Qué escuchar:
 - El **vibrato** de los vientos (entra tarde, como un músico): si es mucho o poco, si va rápido o lento.
@@ -109,6 +114,8 @@ Qué escuchar:
 - **WAR HORN** sale del BRASS de fábrica de FM6, que entra creciendo y no queda parejo: en WIND C se escucha más bajo que la trompeta.
 - El **trémolo** del Rhodes (lento) y del vibráfono (el del motor, ~5 Hz).
 - Si **dos pistas FM6** sonando juntas (Rhodes y vibráfono en GORE A) pierden notas con el procesador exigido.
+- Las **voces gritadas**: si se entienden las palabras (se cambian en EDIT > WORDS, en TEXT), si la distorsión es mucha o poca, y si GANG OI suena a coro.
+- La **caja y el aplauso del INDUSTRIAL**: si ya no son un siseo, y si el bombo quedó con golpe.
 
 ## Rehacerlo (para quien mantenga el repo)
 
