@@ -42,24 +42,24 @@ Cada proyecto tiene 4, y hay 8 proyectos. Con **SAVE** mantenido:
   dicen SW A..SW D). Mientras la parte suena en LOOP, cambia de lado cada vuelta: una vuelta el lado A, la siguiente
   el B (o con otra proporción, ver abajo). Una vuelta dura lo que el patrón más largo de la parte (16 pasos de 1/16 = 1 compás; 64 pasos = 4 compases).
   El cambio entra justo en el compás, como SAVE + SIDE. Otra vez la misma tecla, se apaga y se queda en el lado donde
-  esté (con las proporciones, la tecla recorre todas y después apaga). Solo se puede prender en una parte que tiene lado B (si no, la tecla está apagada y avisa NO SIDE B YET).
+  esté. Solo se puede prender en una parte que tiene lado B (si no, la tecla está apagada y avisa NO SIDE B YET).
 - **Un instrumento:** EDIT mantenido + **B3** (SWITCH A/B; la tecla al lado de SIDE). El instrumento elegido cambia de
   toma cada vez que termina su patrón: arranca la otra desde el paso 1, con su propio largo. La tecla se enciende
   mientras está prendido. Si la otra toma está vacía, avisa OTHER SIDE EMPTY: queda una vuelta sí y una vuelta no.
-- **Proporciones (desde la 0.0.6):** cada toque más de la misma tecla elige otra proporción, como el EVERY de los
-  pasos. La pantalla dice cuál quedó (por ejemplo `T1: SWITCH 3A 1B`):
+- **Proporciones (desde la 0.0.6; así desde la 0.0.7):** un toque de la tecla prende y otro toque apaga. Para elegir
+  la proporción, **mantené la tecla y girá cualquier perilla**: a la derecha avanza, a la izquierda vuelve (y queda
+  prendido). La pantalla dice cuál quedó (por ejemplo `T1: SWITCH 3A 1B`). Al volver a prenderlo usa la última:
 
-  | Toques | Proporción | Suena |
+  | Perilla (desde 1A 1B) | Proporción | Suena |
   |---|---|---|
-  | 1 | 1A 1B | A B A B … (como antes) |
-  | 2 | 2A 1B | A A B |
-  | 3 | 3A 1B | A A A B: B una vez cada 3 A |
-  | 4 | 4A 1B | A A A A B |
-  | 5 | 7A 1B | siete A y una B (B cada 8 vueltas) |
-  | 6 | 1A 2B | A B B |
-  | 7 | 1A 3B | A B B B |
-  | 8 | 2A 2B | A A B B |
-  | 9 | apagado | |
+  | — | 1A 1B | A B A B … (como antes) |
+  | 1 a la derecha | 2A 1B | A A B |
+  | 2 | 3A 1B | A A A B: B una vez cada 3 A |
+  | 3 | 4A 1B | A A A A B |
+  | 4 | 7A 1B | siete A y una B (B cada 8 vueltas) |
+  | 5 | 1A 2B | A B B |
+  | 6 | 1A 3B | A B B B |
+  | 7 | 2A 2B | A A B B |
 
   Si cambiás de lado a mano mientras está prendido, la cuenta sigue desde el lado donde quedó.
 - Se pueden prender varios a la vez (partes e instrumentos).

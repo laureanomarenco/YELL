@@ -1467,6 +1467,12 @@ static void act_do(void)
         ui.act = 0;
     switch (id) {
     case G_LOAD:
+        if (!project_used(k)) {                           /* (YELL 0.0.7) an empty part: a new one there, the sounds
+                                                           * kept (asks; was EMPTY SLOT, no way into a new project) */
+            if (chain_busy()) { ui_message("STOP TO EDIT"); break; }
+            confirm_open(CF_NEW_PART, k);
+            break;
+        }
         undo_mark();                                      /* (0.6.21) UNDO: the music before the load */
         project_load(k);
         break;
@@ -2447,6 +2453,11 @@ static void ui_input_frame(void)
                     gp.genre = GEN_EXPLORE;             /* (0.8.6) GEN's GENRE as at power-on: EXPLORE */
                     ui_message("NEW PROJECT");
                 }
+            } else if (kind == CF_NEW_PART) {           /* (YELL 0.0.7) a new part in an empty slot: every track's
+                                                         * steps, automation and other take gone, the punch-in lane;
+                                                         * the sounds, the kit, the mix as they were; SAVE stores there */
+                if (!chain_busy())
+                    project_new_part(ui.confirm_trk & 3u);
             } else if (kind == CF_CLEAR_ALL) {          /* SEQ + REC: every track's steps and automation, the lane */
                 if (!chain_busy()) {
                     uint32_t k;

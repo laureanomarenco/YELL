@@ -283,8 +283,8 @@ static const uint8_t LOFI_LVL[] = {
 static const uint8_t FORMANT_LVL[] = {
      76,  61,  82,  66,  62,  51,   /* CHOIR AAH, VOX LEAD, WOW BASS, WHISPER, OOH PAD, CHANT */
      73,  63,  66,  63,  64,  61,   /* TALK BOX, CANTOR ES, CANTORA ES, SINGER EN, UTA JA, WORD CHOIR */
-     65,  70,  76,  66,  64,  66,   /* SCAT EN, ROBOT EN, WHISPER JA, (YELL 0.0.5) PUNK SHOUT, GANG OI, GRITO ES */
-     69,  61,                       /* EBM BARK, SCREAM */
+     65,  70,  76,  62,  63,  61,   /* SCAT EN, ROBOT EN, WHISPER JA, (YELL 0.0.5) PUNK SCREAM, GANG SCREAM, GRITO */
+     64,  61,                       /* LOW SCREAM, SCREAM */
 };
 static const uint8_t WHEEL_LVL[] = {
      73,  74,  70,  75,  67,  70,   /* FULL ORGAN, JAZZ PERC, GOSPEL, SOFT FLUTE, ROCK DRIVE, DUB ORGAN */
@@ -331,16 +331,11 @@ static const struct { const engine_t *e; uint8_t pi, dtype; int8_t dtone; uint8_
     {&ENG_ANALOG, ANALOG_GTR + 3u, 5u, -10, 28, 60},   /* IND GTR: AMP darker; HP ~120 Hz, tight; squeezed */
     {&ENG_ANALOG, ANALOG_GTR + 4u, 1u, 25, 16, 0},     /* FUZZ GTR: HARD; HP ~65 Hz */
     {&ENG_ANALOG, ANALOG_GTR + 5u, 5u, 15, 32, 50},     /* LEAD GTR: AMP; HP ~150 Hz; sustain */
-    {&ENG_FORMANT, FORMANT_SHOUT, 5u, 10, 40, 50},      /* (YELL 0.0.5) PUNK SHOUT: AMP; HP ~220 Hz; squeezed */
-    {&ENG_FORMANT, FORMANT_SHOUT + 1u, 5u, 0, 40, 40},  /* GANG OI */
-    {&ENG_FORMANT, FORMANT_SHOUT + 2u, 5u, 10, 40, 50}, /* GRITO ES */
-    {&ENG_FORMANT, FORMANT_SHOUT + 3u, 1u, -10, 32, 60},   /* EBM BARK: HARD, darker; tight */
-    {&ENG_FORMANT, FORMANT_SHOUT + 4u, 1u, 15, 48, 40},    /* SCREAM: HARD; HP ~320 Hz */
-};
-/* (YELL 0.0.5) the words a shouted VOICE preset sings (its LYRIC TEXT): into the track's lyric as it loads */
-static const struct { uint8_t pi; const char *txt; } PRESET_TXT[] = {
-    {FORMANT_SHOUT, "HEY OI HEY OI"}, {FORMANT_SHOUT + 1u, "OI OI OI OI"}, {FORMANT_SHOUT + 2u, "YA BASTA YA"},
-    {FORMANT_SHOUT + 3u, "MOVE NOW WORK"},
+    {&ENG_FORMANT, FORMANT_SHOUT, 1u, 15, 48, 40},      /* (YELL 0.0.5; 0.0.7 all as SCREAM's) PUNK SCREAM: HARD */
+    {&ENG_FORMANT, FORMANT_SHOUT + 1u, 1u, 10, 44, 40}, /* GANG SCREAM */
+    {&ENG_FORMANT, FORMANT_SHOUT + 2u, 1u, 15, 48, 40}, /* GRITO */
+    {&ENG_FORMANT, FORMANT_SHOUT + 3u, 1u, 5, 36, 40},  /* LOW SCREAM: darker, the HP lower */
+    {&ENG_FORMANT, FORMANT_SHOUT + 4u, 1u, 15, 48, 40}, /* SCREAM: HARD; HP ~320 Hz */
 };
 /* (YELL 0.0.4) the LFO a preset_t cannot say: a wind's vibrato (PITCH 1: +-19 cents, RATE 86..90: ~5 Hz, FADE: it
  * comes in late, as a player's), a tremolo (AMP), the sax's glide. Every other preset: the defaults, as before */
@@ -363,9 +358,6 @@ static void preset_xfx(track_t *t, const engine_t *e, uint32_t pi)
             t->p[P_HCUT] = PRESET_XFX[i].hcut;
             t->p[P_COMP] = (int16_t)(127 - PRESET_XFX[i].comp);
         }
-    for (i = 0; e == &ENG_FORMANT && i < NELEM(PRESET_TXT); i++)
-        if (PRESET_TXT[i].pi == pi)
-            lyr_set((uint32_t)(t - trk), PRESET_TXT[i].txt);   /* (trk_index: seq.c, later) */
     for (i = 0; i < NELEM(PRESET_XMOD); i++)
         if (PRESET_XMOD[i].e == e && PRESET_XMOD[i].pi == pi) {
             t->p[P_LRATE] = PRESET_XMOD[i].rate;

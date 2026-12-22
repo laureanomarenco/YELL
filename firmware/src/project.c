@@ -2402,6 +2402,34 @@ static void project_load(uint32_t slot)
     }
 }
 
+/* (YELL 0.0.7) LOAD on an empty part (SAVE > PROJECT, the dialog NEW EMPTY PART): a new part there. Every track's
+ * steps, automation and other take go, and the punch-in lane; the sounds, the DRUM-X kit, the mix stay as they were;
+ * the part is the one playing, SAVE stores there. UNDO: GLO + G4 */
+static void project_new_part(uint32_t slot)
+{
+    uint32_t k;
+    char nb[24] = "PART A: NEW";
+    undo_mark();
+    for (k = 0; k < NTRK; k++) {
+        load_begin(&trk[k], LOAD_PAT);
+        track_defaults_steps(&trk[k]);
+        motion_clear(&trk[k]);
+        load_end(&trk[k]);
+        latch_drop_req |= (uint8_t)(1u << k);
+    }
+    memset(pfx_lane, 0, sizeof pfx_lane);
+    fm1_irq_off();
+    trk_alt.len = trk_alt.on = trk_alt.has = 0;         /* (no other takes) */
+    fm1_irq_on();
+    ts_sw = 0;
+    proj_cur = (uint8_t)(slot & 3u);
+    live.cur = (int8_t)(slot & 3u);
+    nb[5] = (char)('A' + (slot & 3u));
+    ui_say(nb, "");
+    str_cpy(ui.msg2, "SOUNDS KEPT", sizeof ui.msg2);
+    ui.force = 1;
+}
+
 /* settings + learned panel table: one flash object. The flash copy wins at
  * boot (the .noinit copies are garbage after a power-off). */
 #include "settings_persist.c"

@@ -2037,6 +2037,11 @@ static void confirm_text(char *a, char *b)
     case CF_CLEAR_ALL:
         str_cpy(a, "CLEAR ALL SEQUENCES?", 24);
         break;
+    case CF_NEW_PART:                                /* (YELL 0.0.7) LOAD on an empty part: start there */
+        str_cpy(a, "NEW EMPTY PART A?", 24);
+        a[15] = (char)('A' + (k & 3u));
+        str_cpy(b, "SOUNDS KEPT, NO NOTES", 24);
+        break;
     case CF_CPU_TEST:                                /* (0.6.83) SAVE > TOOLS 6 */
         str_cpy(a, "BUILD CPU TEST SONG?", 24);
         str_cpy(b, "UNDO AFTER: GLO + G4", 24);

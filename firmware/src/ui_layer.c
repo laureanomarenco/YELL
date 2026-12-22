@@ -51,6 +51,8 @@ static void track_side(void);
 static int track_side_full(void);                       /* (YELL) the take it goes to has notes (song_main.c) */
 static void track_switch(void);                         /* (YELL 0.0.3) the SIDE SWITCHES on / off (song_main.c) */
 static void section_switch(uint32_t s);
+static void track_switch_way(int32_t d);                /* (YELL 0.0.7) .. their ways, a knob with the key held */
+static void section_switch_way(uint32_t s, int32_t d);
 enum { LK_HOLD, LK_SET };
 typedef struct {
     uint8_t btn, kind, fam;            /* the button, HOLD / SET, the family whose first page KNOB 1..4 edit */
@@ -93,6 +95,8 @@ static struct {
     uint8_t quiet;                     /* #39: a layer closed after it opened: KNOB 1..4 do nothing until quiet_t + */
     uint32_t quiet_t;                  /* LY_QUIET_MS (fm1_ms) */
     uint8_t used;                      /* (0.6.44) a key, a knob or OCT used in the layer since it was armed */
+    uint8_t swk, sws;                  /* (YELL 0.0.7) the SWITCH key pressed last (key + 1), whose: 0..3 a section, 4 the
+                                        * track; held, KNOB 1..4 pick its way */
 } lys;
 #define LY_QUIET_MS 250u
 
@@ -610,6 +614,7 @@ static void layer_key(uint32_t l, uint32_t k)
         track_side();
     } else if (l == LAYER_EDIT && !key_black(k) && p == LY_SWITCH) {
         track_switch();                                 /* (YELL 0.0.3) */
+        lys.swk = (uint8_t)(k + 1u), lys.sws = 4u;      /* (0.0.7: held, a knob its way) */
     } else if (l == LAYER_EDIT && !key_black(k) && p <= LY_RECALL) {
         if (chain_busy())
             ui_message("STOP TO EDIT");
@@ -633,6 +638,7 @@ static void layer_key(uint32_t l, uint32_t k)
         song_key(p);
     } else if (l == LAYER_SAVE && p >= SK_SW && p < SK_SW + 4u) {
         section_switch(p - SK_SW);                      /* (YELL 0.0.3) */
+        lys.swk = (uint8_t)(k + 1u), lys.sws = (uint8_t)(p - SK_SW);
     }
 }
 /* each pass: the keys the layer got now; then GLO's solo: the tracks of its keys still held (perform.c) */
@@ -706,6 +712,11 @@ static void layer_knob(uint32_t k, int32_t s)
 {
     uint32_t l = layer_open();
     lys.used = 1;
+    if ((l == LAYER_EDIT || l == LAYER_SAVE) && lys.swk && ((kb_layer >> (lys.swk - 1u)) & 1u)) {
+        if (lys.sws < 4u) section_switch_way(lys.sws, s); /* (YELL 0.0.7) a SWITCH key held: its way */
+        else track_switch_way(s);
+        return;
+    }
     if (l == LAYER_FX) {                                /* (0.9.14) the performance macros (perform.c perf_m), not recorded; */
         uint32_t g = perf_gfocus();                     /* (0.9.17) a glitcher's key down: its own */
         if (g == PF_N)

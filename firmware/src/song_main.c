@@ -378,8 +378,9 @@ static uint32_t live_bars(void)
     }
     return bars > CHAIN_BARS ? CHAIN_BARS : bars;
 }
-/* (YELL 0.0.6) SWITCH A/B's ways, as a step's EVERY: a passes on side A, then b on side B, round. A tap of the key
- * turns it on at 1A 1B (0.0.3's: every pass), each tap after the next way, after the last off */
+/* (YELL 0.0.6) SWITCH A/B's ways, as a step's EVERY: a passes on side A, then b on side B, round. (0.0.7) A tap of the
+ * key turns it on (at the way it had, 1A 1B at first) or off; the key held, a knob picks the way (and turns it on):
+ * ui_layer.c layer_knob, track_switch_way, section_switch_way */
 #define SW_NMODE 8u
 static const uint8_t SW_AB[SW_NMODE][2] = {{1, 1}, {2, 1}, {3, 1}, {4, 1}, {7, 1}, {1, 2}, {1, 3}, {2, 2}};
 static uint8_t ts_mode[NTRK], ts_pos[NTRK];            /* a track's way (SW_AB), its place in the round */
@@ -437,12 +438,7 @@ static void track_switch(void)
 {
     uint32_t k = song.sel % NTRK;
     char b[24] = "T1: SWITCH ";
-    if (!((ts_sw >> k) & 1u))                         /* (YELL 0.0.6) off -> 1A 1B -> .. -> 2A 2B -> off */
-        ts_sw |= (uint8_t)(1u << k), ts_mode[k] = 0;
-    else if (ts_mode[k] + 1u < SW_NMODE)
-        ts_mode[k]++;
-    else
-        ts_sw &= (uint8_t)~(1u << k);
+    ts_sw ^= (uint8_t)(1u << k);                      /* (YELL 0.0.7) on / off again (0.0.6 went round the ways) */
     ts_pos[k] = (uint8_t)((trk_alt.on >> k) & 1u ? SW_AB[ts_mode[k]][0] : 0u);
     b[1] = (char)('1' + k);
     if ((ts_sw >> k) & 1u)
@@ -464,12 +460,7 @@ static void section_switch(uint32_t s)
         ui_message(project_used(s & 3u) ? "NO SIDE B YET" : "EMPTY SLOT");
         return;
     }
-    if (!(live.sw & bit))                             /* (YELL 0.0.6) off -> 1A 1B -> .. -> 2A 2B -> off */
-        live.sw |= (uint8_t)bit, sec_mode[s & 3u] = 0;
-    else if (sec_mode[s & 3u] + 1u < SW_NMODE)
-        sec_mode[s & 3u]++;
-    else
-        live.sw &= (uint8_t)~bit;
+    live.sw ^= (uint8_t)bit;                          /* (YELL 0.0.7) on / off again (0.0.6 went round the ways) */
     if ((int32_t)(s & 3u) == live.cur)                /* (its round from the side it is on, this pass from now) */
         sec_pos = (uint8_t)((live.sb & bit) ? SW_AB[sec_mode[s & 3u]][0] : 0u);
     if (live.sw & bit)
@@ -478,6 +469,42 @@ static void section_switch(uint32_t s)
         str_cpy(b + 10, "OFF", 4);
     ui_say(b, "");
     ui.force = 1;
+}
+/* (YELL 0.0.7) the key held, a knob: the way one on / back (1A 1B .. 2A 2B), the SWITCH on */
+static void track_switch_way(int32_t d)
+{
+    uint32_t k = song.sel % NTRK;
+    ts_mode[k] = (uint8_t)clamp((int32_t)ts_mode[k] + (d > 0 ? 1 : -1), 0, SW_NMODE - 1);
+    if (!((ts_sw >> k) & 1u))
+        track_switch();                               /* (on, its message) */
+    else {
+        char b[24] = "T1: SWITCH ";
+        b[1] = (char)('1' + k);
+        ts_pos[k] = (uint8_t)((trk_alt.on >> k) & 1u ? SW_AB[ts_mode[k]][0] : 0u);
+        sw_name(b + 11, ts_mode[k]);
+        ui_say(b, "");
+        ui.force = 1;
+    }
+}
+static void section_switch_way(uint32_t s, int32_t d)
+{
+    uint32_t bit = 1u << (s & 3u);
+    if (!(live.sw & bit) && (!project_used(s & 3u) || !(live.alt & bit))) {
+        section_switch(s);                            /* (none: its message) */
+        return;
+    }
+    sec_mode[s & 3u] = (uint8_t)clamp((int32_t)sec_mode[s & 3u] + (d > 0 ? 1 : -1), 0, SW_NMODE - 1);
+    if (!(live.sw & bit))
+        section_switch(s);
+    else {
+        char b[24] = "A: SWITCH ";
+        b[0] = (char)('A' + (s & 3u));
+        if ((int32_t)(s & 3u) == live.cur)
+            sec_pos = (uint8_t)((live.sb & bit) ? SW_AB[sec_mode[s & 3u]][0] : 0u);
+        sw_name(b + 10, sec_mode[s & 3u]);
+        ui_say(b, "");
+        ui.force = 1;
+    }
 }
 /* RECALL: the section playing back as it was stored */
 static void section_recall(void)

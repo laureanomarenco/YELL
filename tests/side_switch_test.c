@@ -33,9 +33,9 @@ static void passes(const track_t *t, uint32_t n, uint8_t *note, uint8_t *len)
         was = t->seq_idx;
     }
 }
-/* (YELL 0.0.6) a tap goes to the next way (1A 1B .. 2A 2B), after the last off: off from any */
-static void track_sw_off(void) { uint32_t n = 0; while (((ts_sw >> song.sel) & 1u) && n++ < 16u) track_switch(); }
-static void section_sw_off(uint32_t s) { uint32_t n = 0; while (((live.sw >> s) & 1u) && n++ < 16u) section_switch(s); }
+/* (YELL 0.0.7) a tap on / off; the ways with the key held and a knob (track_switch_way, section_switch_way) */
+static void track_sw_off(void) { if ((ts_sw >> song.sel) & 1u) track_switch(); }
+static void section_sw_off(uint32_t s) { if ((live.sw >> s) & 1u) section_switch(s); }
 static int track_switch_tests(void)
 {
     int bad = 0, ok;
@@ -75,15 +75,24 @@ static int track_switch_tests(void)
         char want[24];
         ok = 1;
         if (t->step[0].note[0] != 40) track_side();    /* (on the 40 take, as A) */
-        for (k = 0; k < 8u; k++) {
-            track_switch();
+        track_switch();
+        ok &= str_eq(ui.msg, "T2: SWITCH 1A 1B") && ((ts_sw >> 1) & 1u);
+        track_switch();                                 /* (0.0.7) a second tap: off */
+        ok &= str_eq(ui.msg, "T2: SWITCH OFF") && !((ts_sw >> 1) & 1u);
+        for (k = 1; k < 8u; k++) {                      /* a knob with the key held: the ways, on */
+            track_switch_way(1);
             str_cpy(want, "T2: SWITCH ", sizeof want);
             str_cpy(want + 11, NM[k], 8);
-            ok &= str_eq(ui.msg, want);
+            ok &= str_eq(ui.msg, want) && ((ts_sw >> 1) & 1u);
         }
+        track_switch_way(1);                            /* (the last stays) */
+        ok &= str_eq(ui.msg, "T2: SWITCH 2A 2B");
         track_switch();
-        ok &= str_eq(ui.msg, "T2: SWITCH OFF") && !((ts_sw >> 1) & 1u);
-        track_switch(); track_switch(); track_switch();   /* 3A 1B */
+        ok &= !((ts_sw >> 1) & 1u);
+        track_switch();                                 /* on again: the way it had */
+        ok &= str_eq(ui.msg, "T2: SWITCH 2A 2B");
+        for (k = 0; k < 5u; k++) track_switch_way(-1); /* 3A 1B */
+        ok &= str_eq(ui.msg, "T2: SWITCH 3A 1B");
         n8b = ((trk_alt.on >> 1) & 1u) ? t->step[0].note[0] : 90u - t->step[0].note[0];   /* (side B's note) */
         passes(t, 8, n8, l8);
         {   /* (side A: the take with trk_alt's bit off; in phase from its first B) */
@@ -96,7 +105,8 @@ static int track_switch_tests(void)
         printf("  (3A 1B: %u %u %u %u %u %u %u %u)\n", n8[0], n8[1], n8[2], n8[3], n8[4], n8[5], n8[6], n8[7]);
         track_sw_off();
         if (t->step[0].note[0] != 40) track_side();
-        for (k = 0; k < 6u; k++) track_switch();       /* 1A 2B */
+        track_switch(); track_switch_way(1); track_switch_way(1);   /* 3A 1B on, then 4A 1B, 7A 1B */
+        track_switch_way(1);                            /* 1A 2B */
         n8b = ((trk_alt.on >> 1) & 1u) ? t->step[0].note[0] : 90u - t->step[0].note[0];
         passes(t, 6, n8, l8);
         {   /* (A once, B twice, round: in phase from its first A) */
@@ -108,7 +118,7 @@ static int track_switch_tests(void)
         }
         printf("  (1A 2B: %u %u %u %u %u %u)\n", n8[0], n8[1], n8[2], n8[3], n8[4], n8[5]);
         track_sw_off();
-        bad += check("  (YELL 0.0.6) its ways: taps 1A 1B .. 2A 2B then off; 3A 1B plays A A A B, 1A 2B A B B", ok);
+        bad += check("  (YELL 0.0.6) its ways: (0.0.7) a tap on / off, a knob 1A 1B .. 2A 2B; 3A 1B plays A A A B, 1A 2B A B B", ok);
     }
     seq_stop();
     /* the other take empty: a pass with notes, a silent one */
@@ -183,8 +193,12 @@ static int section_switch_tests(void)
     {   /* (YELL 0.0.6) a section's way: 3A 1B, one bar a pass: A A A B A A A B (side A 20, B 10) */
         int v8[8];
         if (now() != 20) { section_side_of(0, 0); bars(2, v8); }
-        section_switch(0); section_switch(0); section_switch(0);
-        ok = str_eq(ui.msg, "A: SWITCH 3A 1B");
+        section_switch(0);
+        ok = str_eq(ui.msg, "A: SWITCH 1A 1B");
+        section_switch(0);
+        ok &= str_eq(ui.msg, "A: SWITCH OFF") && !live.sw;   /* (0.0.7) a second tap: off */
+        section_switch_way(0, 1); section_switch_way(0, 1);
+        ok &= str_eq(ui.msg, "A: SWITCH 3A 1B") && live.sw == 1u;
         bars(1, v8);                                    /* (the pass it was turned on in) */
         bars(8, v8);
         printf("  (3A 1B each bar: %d %d %d %d %d %d %d %d)\n", v8[0], v8[1], v8[2], v8[3], v8[4], v8[5], v8[6], v8[7]);

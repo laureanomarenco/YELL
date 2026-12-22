@@ -832,13 +832,14 @@ static int test_init_dry(void)
             set_engine_of(TSEL, 5);
             TSEL->engine = TSEL->eng_req;
             apply_preset_to(TSEL, FORMANT_SHOUT);
-            ok = !strcmp(ENG_FORMANT.presets[FORMANT_SHOUT].name, "PUNK SHOUT") && !strcmp(ENG_FORMANT.presets[FORMANT_SHOUT + 4u].name, "SCREAM") &&
+            ok = !strcmp(ENG_FORMANT.presets[FORMANT_SHOUT].name, "PUNK SCREAM") && !strcmp(ENG_FORMANT.presets[FORMANT_SHOUT + 4u].name, "SCREAM") &&
                  !strcmp(ENG_FORMANT.presets[14].name, "WHISPER JA") && preset_nth(&ENG_FORMANT, 0) == FORMANT_SHOUT &&
-                 preset_nth(&ENG_FORMANT, 5) == 0u && TSEL->p[P_VLYR] == 0 && TSEL->p[P_VLANG] == LG_EN &&
-                 !strcmp(lyr_txt[k], "HEY OI HEY OI") && TSEL->p[P_DIST] > 0 && TSEL->p[P_DTYPE] == 5;
+                 preset_nth(&ENG_FORMANT, 5) == 0u && TSEL->p[P_VLANG] == LG_OFF &&   /* (0.0.7: no words, as SCREAM) */
+                 TSEL->p[P_DIST] > 0 && TSEL->p[P_DTYPE] == 1;
+            (void)k;
             apply_preset_to(TSEL, 1u);                   /* VOX LEAD: the DIST TYPE back */
             ok &= TSEL->p[P_DTYPE] == TP[P_DTYPE].def;
-            bad += check("(YELL 0.0.5) shouted voices: appended, shown first, AMP / HARD, their words in the track's TEXT", ok);
+            bad += check("(YELL 0.0.5) shouted voices: appended, shown first, HARD; (0.0.7) all of SCREAM's kind, no words", ok);
             set_engine_of(TSEL, e0);
             TSEL->engine = TSEL->eng_req;
         }
@@ -7554,6 +7555,73 @@ static void sl_key(uint32_t w)                      /* SAVE held, a white key ta
     key_down(white(w)); frame(); key_up(white(w)); frame();
     btn_up(B_SAVE); frame();
 }
+/* (YELL 0.0.7) LOAD on an empty part (SAVE > PROJECT): the dialog NEW EMPTY PART D?; OK: the notes, automation and
+ * other takes gone, the sounds (engine, preset, parameters, the DRUM-X kit) kept, the part the one SAVE stores into;
+ * CANCEL: nothing; UNDO brings the notes back; a stored part loads as before */
+static int test_new_part(void)
+{
+    int bad = 0, ok;
+    uint8_t eng, pre;
+    int16_t cut;
+    char a[24], b[24];
+    ui_power_on();
+    trk[1].step[0] = (step_t){{60}, 1, ST_NOTE, 0, 100};
+    trk[1].p[P_FCUT] = 33;
+    eng = trk[1].engine; pre = trk[1].preset; cut = trk[1].p[P_FCUT];
+    go_page(GR_SLOTS); song.g[G_SLOT] = 4; frame();    /* (G_SLOT 1..4: D) */
+    ok = !project_used(3);
+    turn(EN_K1 + 2, 1); press(B_OCTUP);
+    ok &= ui.confirm == CF_NEW_PART && ui.confirm_trk == 3u;
+    confirm_text(a, b);
+    ok &= str_eq(a, "NEW EMPTY PART D?");
+    press(B_OCTDN);                                     /* CANCEL: nothing */
+    ok &= !ui.confirm && trk[1].step[0].time == ST_NOTE;
+    turn(EN_K1 + 2, 1); press(B_OCTUP); press(B_OCTUP);
+    ok &= !ui.confirm && trk[1].step[0].time != ST_NOTE && seq_is_empty(&trk[1]) && trk[1].engine == eng &&
+          trk[1].preset == pre && trk[1].p[P_FCUT] == cut && proj_cur == 3u && live.cur == 3 && msg_is("PART D: NEW");
+    if (!ok) printf("  new part: confirm %u msg %s cur %u step %u\n", ui.confirm, ui.msg, proj_cur, trk[1].step[0].time);
+    bad += check("(YELL 0.0.7) LOAD on an empty part: NEW EMPTY PART D?; OK: no notes, the sounds kept, SAVE stores there", ok);
+    return bad;
+}
+/* (YELL 0.0.7) the SWITCH keys on the panel: a second tap turns it off (0.0.6 went round the ways, the owner could not
+ * turn it off); the key held, a knob picks the way; a section's (SAVE + its black key) the same */
+static int test_switch_keys(void)
+{
+    int bad = 0, ok;
+    ui_power_on();
+    song.sel = 1;
+    btn_down(B_EDIT); frame();
+    key_down(white(3)); frame(); key_up(white(3)); frame();   /* B3: SWITCH A/B */
+    ok = ((ts_sw >> 1) & 1u) && msg_is("T2: SWITCH 1A 1B");
+    key_down(white(3)); frame(); key_up(white(3)); frame();
+    ok &= !((ts_sw >> 1) & 1u) && msg_is("T2: SWITCH OFF");
+    key_down(white(3)); frame();                         /* held (on again), KNOB 1 two detents right: 3A 1B */
+    turn(EN_K1, 1); frame(); turn(EN_K1, 1); frame();
+    key_up(white(3)); frame();
+    ok &= ((ts_sw >> 1) & 1u) && msg_is("T2: SWITCH 3A 1B");
+    key_down(white(3)); frame(); key_up(white(3)); frame();
+    ok &= !((ts_sw >> 1) & 1u);
+    btn_up(B_EDIT); frame();
+    bad += check("(YELL 0.0.7) EDIT + B3 SWITCH: a tap on, a tap off; held + a knob its way (3A 1B)", ok);
+    {   /* a section: SAVE + F#4 (A), with a side B */
+        uint32_t bit = 1u;
+        section_store(0); song_poll();                  /* (A stored, a side B to change to) */
+        live.alt |= (uint8_t)bit;
+        btn_down(B_SAVE); frame();
+        key_down(black(5)); frame(); key_up(black(5)); frame();
+        ok = (live.sw & bit) != 0u;
+        if (!ok) printf("  section switch: %s\n", ui.msg);
+        if (live.sw & bit) {
+            ok &= msg_is("A: SWITCH 1A 1B");
+            key_down(black(5)); frame(); key_up(black(5)); frame();
+            ok &= !(live.sw & bit) && msg_is("A: SWITCH OFF");
+        }
+        btn_up(B_SAVE); frame();
+        live.sw = 0;
+        bad += check("(YELL 0.0.7) SAVE + F#4: a section's SWITCH, a tap on, a tap off", ok);
+    }
+    return bad;
+}
 /* JIANT: EDIT held on a DRUM track: black keys 1..8 mute each DRUM-X sound (lit = sounding); saved with the section */
 static int test_lane_mutes(void)
 {
@@ -12439,6 +12507,8 @@ int main(void)
     bad += test_dx_sound();
     bad += test_clear_all();
     bad += test_lane_mutes();
+    bad += test_switch_keys();                           /* (YELL 0.0.7) */
+    bad += test_new_part();
     bad += test_seq_tools();
     bad += test_menu_prefs();
     bad += test_style();
