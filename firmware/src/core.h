@@ -564,6 +564,12 @@ static const uint8_t CP_WDEGS[4] = {3, 5, 7, 12};
 /* the range of carg each component's KNOB 3 turns (ARP: KNOB 3 / 4 their own; WALK CLIMB: theirs) */
 static const uint8_t CP_AMAX[CP_N] = {0, 0, 0, 0, 11, 7, 5, 14, 24, 6, 3, 63, 0, 0, 0, 0, 0, 2};
 static const uint8_t CP_ADEF[CP_N] = {0, 0, 0, 0, 0, 2, 0, 9, 7, 1, 0, 0, 0, 0, 0, 0x40, 0x00, 0};
+/* (YELL 0.0.6) on a DRUM track a FILL or a TRIG can hold back one lane of the step instead of all of it: the lane in
+ * carg's bits 4-7 (0 ALL: the whole step, as before; 1..8 the lane BD SD CP CH OH TM RS CB), TRIG's condition in bits
+ * 0-3 as before (a project of before: lane 0). Another engine ignores the lane: the whole step (seq.c cp_lane_skip) */
+#define CP_LANE(a) (((uint32_t)(a) >> 4) & 15u)
+#define CP_TCOND(a) ((uint32_t)(a) & 15u)
+#define CP_LANE_SET(a, l) ((uint8_t)(((uint32_t)(a) & 15u) | ((uint32_t)(l) & 15u) << 4))
 static const uint8_t CP_AMIN[CP_N] = {0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 static int cp_iswalk(uint32_t c) { return c == CP_WALK || c == CP_CLIMB; }
 #define CP_ORD(a) ((uint32_t)(a) & 3u)            /* UP DOWN UP-DN RND */

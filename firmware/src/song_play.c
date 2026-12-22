@@ -43,6 +43,7 @@ static void sec_apply(void)
     motion_base_valid = 0;
     live.cur = (int8_t)sec_stage.section;
     live.sw_bar = 0;                                  /* (YELL 0.0.3) */
+    live.sw_gen++;                                    /* (YELL 0.0.6) */
     sec_stage.ready = 0;
     chain.applied = 1;
 }
@@ -68,7 +69,13 @@ static void scene_apply(uint32_t row)
     }
     for (i = 0; i < NTRK; i++)
         trk[i].p[P_MUTE] = (int16_t)(i < 4u ? (s->mute >> i) & 1u : (s->on >> (i - 3u)) & 1u);
-    dx_mute_set((uint16_t)((dx_mute & ~DXG_ALL) | ((s->mute >> 4) & DXG_ALL)));
+    {   /* (YELL 0.0.6) its sounds muted too, if it holds them (a scene of before: as the section has them) */
+        int32_t l = scene_lanes(s);
+        uint32_t m = (dx_mute & ~DXG_ALL) | ((s->mute >> 4) & DXG_ALL);
+        if (l >= 0)
+            m = (m & DXG_ALL) | (uint32_t)l << 8;
+        dx_mute_set((uint16_t)m);
+    }
 }
 static void chain_apply(void)                         /* a song row's section in */
 {
@@ -100,7 +107,23 @@ static void srec_add(uint32_t s)
     live.rec[live.nrec].slot = (uint8_t)(s & 3u);
     live.rec[live.nrec].bars = 0;
     scene_capture(&live.rec_scene[live.nrec]);       /* (JIANT: the row's scene, as it begins) */
+    live.rec_sig = mute_sig();
     live.nrec++;
+}
+/* (YELL 0.0.6) SONG REC, each block: the mutes changed (a track, a DRUM group, a sound) in the first eighth of a bar: a
+ * new row of the same section from this bar (a row begun this bar: its scene taken again); later in the bar: srec_bar
+ * starts it with the next bar. So a cut played live (the kick muted for a bar, ..) is in the song as rows */
+static void srec_watch(uint32_t bar)
+{
+    chain_row_t *e;
+    if (live.srec != 2u || !live.nrec || !bar || chain.bar_pos >= bar / 8u || mute_sig() == live.rec_sig)
+        return;
+    e = &live.rec[live.nrec - 1u];
+    if (!e->bars) {
+        scene_capture(&live.rec_scene[live.nrec - 1u]);
+        live.rec_sig = mute_sig();
+    } else
+        srec_add(e->slot);
 }
 static void srec_bar(void)                            /* a bar ended */
 {
@@ -108,6 +131,8 @@ static void srec_bar(void)                            /* a bar ended */
         chain_row_t *e = &live.rec[live.nrec - 1u];
         if (e->bars < CHAIN_BARS) {
             e->bars++;
+            if (mute_sig() != live.rec_sig)           /* (YELL 0.0.6) the mutes changed in the bar: a new row from here */
+                srec_add(e->slot);
         } else {                                      /* (64 bars of one section: it goes on in a new row) */
             srec_add(e->slot);
             if (live.srec == 2u)
@@ -134,6 +159,7 @@ static void chain_start(void)                         /* (seq_start) */
     chain.bar_pos = 0;
     chain.armed_bar = 0;
     live.sw_bar = 0;                                  /* (YELL 0.0.3) SIDE SWITCH: the pass from the top */
+    live.sw_gen++;                                    /* (YELL 0.0.6) */
     if (!chain.armed)
         return;
     chain.armed = 0;
@@ -165,13 +191,14 @@ static void chain_tick(uint32_t n)
         return;
     bar = chain_bar();
     chain.bar_pos += n;
+    srec_watch(bar);                                  /* (YELL 0.0.6) SONG REC: the mutes, row by row */
     if (!bar || chain.bar_pos < bar)
         return;
     chain.bar_pos -= bar;                             /* (a bar is longer than a block) */
     chain.carry = chain.bar_pos;
     srec_bar();
-    if (live.sw_bar < 255u)
-        live.sw_bar++;                                /* (YELL 0.0.3) SIDE SWITCH: one bar more of this section */
+    live.sw_bar++;                                    /* (YELL 0.0.3) SIDE SWITCH: one bar more of this section (0.0.6:
+                                                       * round past 255, side_switch_poll counts modulo 256) */
     if (chain.running) {
         uint32_t next = chain.row + 1u;
         if (chain.remaining > 1u) {

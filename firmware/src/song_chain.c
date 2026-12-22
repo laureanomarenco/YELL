@@ -27,11 +27,16 @@ static uint8_t dice_secs;                     /* (JIANT 0.6.81) the sections DIC
  * macros and the punch-in MIDI effects become what was stored; they stay through the rows after it that have none.
  * Stored by KNOB 4 on SONG (the state now) or by SONG REC (the state as each row began) */
 typedef struct {
-    uint8_t on;                               /* bit 0 = the row has one; (JIANT 0.6) bits 1, 2: T5, T6 muted */
+    uint8_t on;                               /* bit 0 = the row has one; (JIANT 0.6) bits 1, 2: T5, T6 muted; (YELL
+                                               * 0.0.6) bits 3..7: DRUM's sounds BD SD CP CH OH muted */
     uint8_t mute;                             /* bits 0..3 T1..T4 muted, 4..7 DRUM's groups (DXG_*) */
     uint16_t pfx;                             /* the punch-in MIDI effects held: bit k = PF_OCTD + k */
-    uint8_t mac[4];                           /* M1..M4 (mod.c macro_v) */
+    uint8_t mac[4];                           /* M1..M4 (mod.c macro_v, 0..127); (YELL 0.0.6) bit 7 of mac[0..2]: the
+                                               * sounds TM RS CB muted, of mac[3]: the scene holds the sounds (a scene
+                                               * of before: they stay as the section has them). No byte more: the
+                                               * song index in flash keeps its size, firmware before reads it as ever */
 } scene_t;
+#define SCN_LANES 0x80u                       /* (YELL 0.0.6) mac[3]: the sounds' mutes are in the scene */
 typedef struct {                              /* the song index (flash: OBJ_SONGIDX) */
     uint32_t magic;
     uint8_t version, cur, rsv[2];
@@ -53,6 +58,28 @@ static void scene_capture(scene_t *s)
     s->mute = (uint8_t)m;
     s->pfx = (uint16_t)((((perf_held | perf_latched) & PF_MIDI) >> PF_OCTD) | (scene_pfx >> PF_OCTD));
     memcpy(s->mac, macro_v, sizeof s->mac);
+    {   /* (YELL 0.0.6) DRUM's sounds muted (EDIT + black keys): BD..OH in on's bits 3..7, TM RS CB in mac's bit 7 */
+        uint32_t l = (dx_mute >> 8) & 0xFFu;
+        s->on = (uint8_t)(s->on | (l & 31u) << 3);
+        for (i = 0; i < 4u; i++)
+            s->mac[i] = (uint8_t)((s->mac[i] & 127u) | (i < 3u ? ((l >> (5u + i)) & 1u) << 7 : SCN_LANES));
+    }
+}
+/* (YELL 0.0.6) a scene's sounds muted (bit l: lane l), -1: a scene of before, none stored */
+static int32_t scene_lanes(const scene_t *s)
+{
+    if (!(s->mac[3] & SCN_LANES))
+        return -1;
+    return (int32_t)(((uint32_t)s->on >> 3) | ((uint32_t)(s->mac[0] >> 7) << 5) | ((uint32_t)(s->mac[1] >> 7) << 6) |
+                     ((uint32_t)(s->mac[2] >> 7) << 7));
+}
+/* (YELL 0.0.6) the mutes now, one word (SONG REC: a change of them starts a new row): T1..T6, DRUM's groups, its sounds */
+static uint32_t mute_sig(void)
+{
+    uint32_t i, m = ((uint32_t)dx_mute & DXG_ALL) << 6 | ((uint32_t)dx_mute >> 8 & 0xFFu) << 10;
+    for (i = 0; i < NTRK; i++)
+        m |= (uint32_t)(trk[i].p[P_MUTE] != 0) << i;
+    return m;
 }
 static song_index_t song_idx;
 static uint8_t song_cur;                      /* the song whose sections proj_slot holds (0: the four project slots) */
@@ -95,12 +122,15 @@ static struct {
     volatile uint8_t rec_done;        /* .. ISR: written, n rows (0xFF: nothing played); song_poll takes them */
     chain_row_t rec[CHAIN_ROWS];
     scene_t rec_scene[CHAIN_ROWS];    /* .. the scene as each row began */
+    uint32_t rec_sig;                 /* (YELL 0.0.6) .. the mutes of the row growing (mute_sig) */
     uint8_t dirty;                    /* sections stored in RAM, not in flash yet (bit s) */
     uint8_t mode;                     /* 1 SONG: PLAY plays the song; 0 LOOP */
     uint8_t alt, sb, swap;            /* (YELL) the sections' SIDES (bit s; song_main.c): it has a side B to change to,
                                        * it is on it now, the change is not in flash yet */
     uint8_t sw;                       /* (YELL 0.0.3) SIDE SWITCH: the section changes sides every pass while it loops */
-    volatile uint8_t sw_bar;          /* .. ISR: the bars it has played since it went in (song_main.c side_switch_poll) */
+    volatile uint8_t sw_bar;          /* .. ISR: the bars it has played since it went in (song_main.c side_switch_poll;
+                                       * YELL 0.0.6: round past 255, the passes counted modulo 256) */
+    volatile uint8_t sw_gen;          /* (YELL 0.0.6) .. ISR: one more each time a section goes in (the pass from the top) */
 } live = {.req = -1, .cur = -1};
 static trk_alt_t trk_alt __attribute__((section(".lowbuf")));   /* (YELL) the tracks' other takes now (trk_side.c) */
 /* (the bytes in use only: the audio ISR copies one too, song_play.c) */

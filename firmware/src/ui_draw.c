@@ -1375,7 +1375,7 @@ static void draw_columns(void)
             val[0] = 'x'; fmt_int(val + 1, r ? 2 + (int32_t)((r - 1u) % 7u) : 1);
             draw_column(2, "RATCH", val, r ? SH[(r - 1u) / 7u % 3u] : "", r ? VAL(2u) : T_DIM, -1, ICON_X_REPEAT);
         } else if (v == COMP_TRIG) {
-            const uint8_t *c = CP_TRIGS[ca % CP_NTRIG];
+            const uint8_t *c = CP_TRIGS[CP_TCOND(ca) % CP_NTRIG];   /* (YELL 0.0.6: the lane above it) */
             if (!c[0]) str_cpy(val, c[1] == 1u ? "FIRST" : "!1ST", sizeof val);
             else { val[0] = (char)('0' + c[0]); val[1] = ':'; val[2] = (char)('0' + c[1]); val[3] = 0; }
             draw_column(2, "COND", val, "", VAL(2u), -1, ICON_PROB);
@@ -1406,7 +1406,11 @@ static void draw_columns(void)
             case COMP_JUMP: lb = "TO STEP"; fmt_int(val, (int32_t)CP_JTO(a) + 1); break;
             default: break;
             }
-            if (lb[0]) draw_column(2, lb, val, un, VAL(2u), -1, ICON_X_REPEAT);
+            if (v == COMP_FILL && drum_track(TSEL)) {  /* (YELL 0.0.6) a kit's FILL: ALL or one lane */
+                uint32_t l = CP_LANE(ca);
+                draw_column(2, "LANE", l && l <= NLANE ? drum_lane_abbr(TSEL, l - 1u) : "ALL", "", l ? VAL(2u) : T_DIM, -1,
+                            ICON_X_PATTERN);
+            } else if (lb[0]) draw_column(2, lb, val, un, VAL(2u), -1, ICON_X_REPEAT);
             else draw_column(2, "", "", "", T_THEME, -1, ICON_NONE);
         } else
             draw_column(2, "", "", "", T_THEME, -1, ICON_NONE);
@@ -1435,6 +1439,10 @@ static void draw_columns(void)
             uint32_t pit = rat_pit_of(cs, k);
             if (CT_DIV(cs)) rat_rate_name(TSEL, CT_DIVS[CT_DIV(cs) % CT_NDIV], val); else str_cpy(val, "FIT", sizeof val);
             draw_column(3, "RATE", val, PN[pit & 3u], CT_DIV(cs) || pit ? VAL(3u) : T_DIM, -1, ICON_RATE);
+        } else if (v == COMP_TRIG && drum_track(TSEL)) {   /* (YELL 0.0.6) a kit's TRIG: ALL or the lane it holds back */
+            uint32_t l = CP_LANE(ca);
+            draw_column(3, "LANE", l && l <= NLANE ? drum_lane_abbr(TSEL, l - 1u) : "ALL", "", l ? VAL(3u) : T_DIM, -1,
+                        ICON_X_PATTERN);
         } else {                                       /* (0.6.92) EVERY: the loops the step's components play on */
             uint32_t ev = ST_EVERY(cs) % EV_N;
             draw_column(3, "EVERY", EV_NAMES[ev], "", ev ? VAL(3u) : T_DIM, -1, ICON_PROB);

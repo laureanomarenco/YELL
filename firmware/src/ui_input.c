@@ -988,6 +988,10 @@ static void comp_knob(uint32_t slot, int32_t steps)
     uint8_t *cp = k == 1u ? &st->comp2 : &st->comp, *ap = k == 1u ? &st->carg2 : &st->carg;
     if (slot == 0u) { cursor_turn(steps); return; }
     if (chain_busy()) { ui_message("STOP TO EDIT"); return; }
+    if (slot == 3u && v == COMP_TRIG && drum_track(TSEL)) {   /* (YELL 0.0.6) a kit's TRIG: KNOB 4 its lane, ALL .. CB */
+        *ap = CP_LANE_SET(*ap, (uint32_t)clamp((int32_t)CP_LANE(*ap) + e, 0, NLANE));
+        return;
+    }
     if (slot == 3u && !(v == COMP_ARPQ && k == 0u) && v != COMP_ARPN && v != COMP_RATCH && v != COMP_WALK &&
         v != COMP_OCT) {
         uint32_t i;                                     /* (0.6.92) EVERY: the step's components' loops, in the knob's order */
@@ -1044,7 +1048,11 @@ static void comp_knob(uint32_t slot, int32_t steps)
     } else if ((v == COMP_ARPN || v == COMP_ARPQ) && slot == 2u) {   /* (0.6.92) ORDER x RANGE: one list */
         int32_t i = clamp((int32_t)(CP_ORD(*ap) * 4u + CP_RNG(*ap)) + d, 0, 15);
         *ap = CP_ARG((uint32_t)i / 4u, CP_RATE(*ap), (uint32_t)i % 4u);
-    } else if (slot == 2u && *cp > CP_ARPS && CP_AMAX[*cp])   /* TRIG .. KILL: their one value */
+    } else if (slot == 2u && *cp == CP_FILL && drum_track(TSEL))   /* (YELL 0.0.6) a kit's FILL: its lane, ALL .. CB */
+        *ap = CP_LANE_SET(0u, (uint32_t)clamp((int32_t)CP_LANE(*ap) + e, 0, NLANE));
+    else if (slot == 2u && *cp == CP_TRIG)            /* (YELL 0.0.6) the condition, the lane kept */
+        *ap = CP_LANE_SET((uint32_t)clamp((int32_t)CP_TCOND(*ap) + d, 0, CP_AMAX[CP_TRIG]), CP_LANE(*ap));
+    else if (slot == 2u && *cp > CP_ARPS && CP_AMAX[*cp])   /* TRIG .. KILL: their one value */
         *ap = (uint8_t)clamp((int32_t)*ap + d, CP_AMIN[*cp], CP_AMAX[*cp]);
                                                         /* (0.9.17: an ARP's KNOB 4 shows the lap's note, no RATE) */
 }

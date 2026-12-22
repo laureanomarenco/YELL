@@ -1319,7 +1319,7 @@ static uint32_t cp_get(const track_t *t, const step_t *s, uint32_t lo, uint32_t 
 /* (0.6.39) a TRIG condition: this loop of the pattern is one it plays on */
 static int cp_trig_cond(const track_t *t, uint32_t a)
 {
-    const uint8_t *c = CP_TRIGS[a % CP_NTRIG];
+    const uint8_t *c = CP_TRIGS[CP_TCOND(a) % CP_NTRIG];   /* (YELL 0.0.6: the lane above it) */
     if (!c[0])
         return c[1] == 1u ? t->loops == 0u : t->loops != 0u;   /* FIRST, NOT FIRST */
     return t->loops % c[1] == c[0] - 1u;
@@ -1341,18 +1341,36 @@ static int cp_trig_ok(const track_t *t, const step_t *s)
 {
     if (!every_on(t, s))
         return 1;
-    if (s->comp == CP_TRIG && !cp_trig_cond(t, s->carg))
-        return 0;
-    return !(s->comp2 == CP_TRIG && !cp_trig_cond(t, s->carg2));
+    if (s->comp == CP_TRIG && !(drum_track(t) && CP_LANE(s->carg)) && !cp_trig_cond(t, s->carg))
+        return 0;                                   /* (YELL 0.0.6: a TRIG on a lane: cp_lane_skip) */
+    return !(s->comp2 == CP_TRIG && !(drum_track(t) && CP_LANE(s->carg2)) && !cp_trig_cond(t, s->carg2));
 }
 /* (0.6.42) FILL: the FX button held (ui_input.c sets it each pass) */
 static volatile uint8_t seq_fill;
 /* the step's one roll: its TRIGs (FILL: FX held), then its chance (the track's scaling it). (0.6.82) These come
  * first: a component that keeps the note silent this loop wins over the step's other one */
+static uint32_t cp_lane_of(const track_t *t, uint32_t c, uint32_t a)   /* (YELL 0.0.6) a FILL / TRIG's lane bit; 0 all */
+{
+    return (c == CP_FILL || c == CP_TRIG) && CP_LANE(a) && CP_LANE(a) <= NLANE && drum_track(t) ? 1u << (CP_LANE(a) - 1u) : 0u;
+}
+/* (YELL 0.0.6) the lanes a DRUM step holds back this loop: a FILL on a lane while FX is not held, a TRIG on a lane on a
+ * loop its condition is not (both as the step's EVERY lets them) */
+static uint32_t cp_lane_skip(const track_t *t, const step_t *s)
+{
+    uint32_t m = 0, l;
+    if (!drum_track(t) || !every_on(t, s))
+        return 0;
+    if ((l = cp_lane_of(t, s->comp, s->carg)) && (s->comp == CP_FILL ? !seq_fill : !cp_trig_cond(t, s->carg)))
+        m |= l;
+    if ((l = cp_lane_of(t, s->comp2, s->carg2)) && (s->comp2 == CP_FILL ? !seq_fill : !cp_trig_cond(t, s->carg2)))
+        m |= l;
+    return m;
+}
 static int step_rolls(const track_t *t, const step_t *s)
 {
     uint32_t c = trk_chance(t, s);
-    if (!seq_fill && CP_HAS(t, s, CP_FILL, 0))
+    uint8_t fa = 0;
+    if (!seq_fill && CP_HAS(t, s, CP_FILL, &fa) && !cp_lane_of(t, CP_FILL, fa))   /* (YELL 0.0.6: on a lane: cp_lane_skip) */
         return 0;
     if (live_drop(t))                               /* (0.9.11) LIVE THIN */
         return 0;
@@ -1667,12 +1685,12 @@ static __attribute__((noinline)) uint32_t arp_start(track_t *t, uint8_t *nn, uin
     return 1;
 }
 /* (seq_step, a kit) the lanes in a ratcheting mode on step s: each its hits from here, sl * RAT_WKIT / n apart */
-static __attribute__((noinline)) void lane_start(track_t *t, const step_t *s, uint32_t vel, uint32_t sl)
+static __attribute__((noinline)) void lane_start(track_t *t, const step_t *s, uint32_t vel, uint32_t sl, uint32_t lsk)
 {
     uint32_t l, k, h;
     for (l = 0; l < NLANE; l++) {
         uint32_t note = 0, v = vel, q;
-        if ((h = lm_hits(step_lmode(s, l))) < 2u)
+        if ((h = lm_hits(step_lmode(s, l))) < 2u || ((lsk >> l) & 1u))   /* (YELL 0.0.6: a lane held back) */
             continue;
         if ((s->hit >> l) & 1u) {
             note = DRUM_LANE_NOTE[l];
@@ -1892,7 +1910,7 @@ static __attribute__((noinline)) void seq_step(track_t *t, const step_t *s, uint
     int32_t walk = 0, climb = 0;                       /* (0.6.98) WALK / OCT (0.9.18: CLIMB): this loop's move */
     int cont = 0;                                   /* .. a PULSE's note again */
     uint8_t nn[4 + NLANE], vv[4 + NLANE];           /* the notes it plays: its notes, then its hits */
-    uint32_t m = 0, sk = 0, sk0, hdel = 0, once = 0;
+    uint32_t m = 0, sk = 0, sk0, hdel = 0, once = 0, lsk = 0;
     /* QNT SEQ: the step's notes (not the lane hits) snap to the scale as they play; never on a drum kit, the slices
      * or another engine that maps the keys itself. seq_notes keeps the notes that sound: their note-offs match */
     const engine_t *e = ENGINES[eng_idx(t->eng_req)];
@@ -1903,6 +1921,12 @@ static __attribute__((noinline)) void seq_step(track_t *t, const step_t *s, uint
     if ((skip & SEQ_MISS) || (!(skip & SEQ_ROLLED) && !step_rolls(t, s))) {
         seq_release(t);
         return;
+    }
+    if (s->time == ST_NOTE && (lsk = cp_lane_skip(t, s)) != 0u) {   /* (YELL 0.0.6) a lane held back: its hit, its notes */
+        skip |= (lsk & 0xFFu) << 8;
+        for (i = 0; i < s->n && i < 4u; i++)
+            if ((lsk >> drum_lane(s->note[i])) & 1u)
+                skip |= 1u << i;
     }
     if (s->time == ST_TIE) {
         if (t->seq_n) {
@@ -2088,7 +2112,7 @@ static __attribute__((noinline)) void seq_step(track_t *t, const step_t *s, uint
         spill_start(t, s, nn, vv, m, sk | once, kit, &rt, gate);   /* (LM_ONCE, a lane's own xN: not repeated) */
     if (kit)                                        /* (0.8.5) a kit: each lane's own mode on its hits (TOUCH now; 0.9.18:
                                                      * x2 x4 x8 spill as RATCH does, seq_spill) */
-        lane_start(t, s, vel, step_samples(t, period, t->seq_idx));
+        lane_start(t, s, vel, step_samples(t, period, t->seq_idx), lsk);
     if (hits > 1u && rt.shape == RS_RISE)           /* (RISE: the first hit the softest) */
         for (i = 0; i < m; i++)
             vv[i] = (uint8_t)rat_vel(vv[i], RS_RISE, 0u, hits);

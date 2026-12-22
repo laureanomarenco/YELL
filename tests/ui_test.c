@@ -7720,6 +7720,45 @@ static int test_song_layer(void)
           chain_config.row[1].slot == 0 && chain_config.row[1].bars == 1 && msg_is("SONG ROWS 2");
     bad += check("  F5 SONG REC: the sections played and their bars become the song's rows (STOP: the begun bar counts)",
                  ok);
+    {   /* (YELL 0.0.6) SONG REC with the mutes: a sound muted on a bar line starts a new row there, its scene holding it;
+         * unmuted in the middle of a bar, the next row from the next bar; played back, each row's scene sets them */
+        uint16_t dm = dx_mute;
+        scene_t *sc = song_idx.scene[song_cur], sc0[CHAIN_ROWS];
+        chain_config_t cc0 = chain_config;              /* (the song above: the next checks play it) */
+        int8_t cur0 = live.cur;
+        memcpy(sc0, sc, sizeof sc0);
+        transport_req = 1; sl_play(256);
+        sl_key(14);                                     /* armed: from the next bar */
+        sl_play(bar - chain.bar_pos + 256u);            /* recording from the bar line (A), just past it */
+        sl_play(bar - chain.bar_pos);                   /* bar 1, to the next bar line */
+        dx_mute = (uint16_t)(dm | DXM_LANE(0));         /* BD muted on the bar line */
+        sl_play(bar);                                   /* bar 2 (to just before the next line: the blocks) */
+        sl_play(bar / 2u);
+        dx_mute = dm;                                   /* back, half way through bar 3 */
+        sl_play(bar / 2u);
+        sl_play(bar);                                   /* bar 4 */
+        transport_req = 2; sl_play(128);
+        ok = chain_config.count == 3u && chain_config.row[0].bars == 1u && chain_config.row[1].bars == 2u &&
+             chain_config.row[2].bars >= 1u && chain_config.row[0].slot == chain_config.row[1].slot &&
+             scene_lanes(&sc[0]) == 0 && scene_lanes(&sc[1]) == 1 && scene_lanes(&sc[2]) == 0 && (sc[1].mac[3] & 127u) == macro_v[3];
+        if (!ok)
+            printf("  srec mutes: %u rows, bars %u %u %u, lanes %d %d %d\n", chain_config.count, chain_config.row[0].bars,
+                   chain_config.row[1].bars, chain_config.row[2].bars, (int)scene_lanes(&sc[0]), (int)scene_lanes(&sc[1]),
+                   (int)scene_lanes(&sc[2]));
+        chain.loop = 0;
+        dx_mute = dm;
+        scene_apply(1);
+        ok &= (dx_mute & DXM_LANE(0)) != 0;
+        scene_apply(2);
+        ok &= !(dx_mute & DXM_LANE(0));
+        sc[1].mac[3] &= 127u;                           /* a scene of before: the sounds as they are */
+        dx_mute = (uint16_t)(dm | DXM_LANE(2));
+        scene_apply(1);
+        ok &= (dx_mute & DXM_LANE(2)) && !(dx_mute & DXM_LANE(0));
+        dx_mute = dm;
+        chain_config = cc0; memcpy(sc, sc0, sizeof sc0); live.cur = cur0;
+        bad += check("  (YELL 0.0.6) SONG REC with the mutes: a sound muted on a bar line is a new row, its scene has it", ok);
+    }
     sl_key(13);                                         /* E5: SONG */
     ok = live.mode == 1u;
     sl_steps(80);

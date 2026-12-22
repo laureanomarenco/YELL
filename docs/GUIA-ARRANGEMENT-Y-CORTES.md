@@ -1,4 +1,4 @@
-# Guía: armar la canción (ARRANGE) y hacer cortes en la batería (YELL 0.0.5)
+# Guía: armar la canción (ARRANGE) y hacer cortes en la batería (YELL 0.0.5; lo nuevo de la 0.0.6 dice "0.0.6")
 
 Las teclas se nombran como en la pantalla: F3 es la de más a la izquierda (Fa) y G5 la última (Sol). Las **negras**
 se cuentan 1, 2, 3… desde la izquierda: 1 = F#3, 2 = G#3, 3 = A#3, 4 = C#4, 5 = D#4, 6 = F#4, 7 = G#4, 8 = A#4,
@@ -44,6 +44,17 @@ Las otras teclas con SAVE mantenido (SIDE, SW, NAME…) están en `GUIA-CANCION.
 
 Reemplaza la canción que había. Es lo más rápido; después la corregís a mano en ARRANGE.
 
+**Con escenas (0.0.6):** cada fila se graba con su escena: qué pistas, qué grupos y qué sonidos del kit estaban
+muteados. Si mientras grabás muteás o desmuteás algo (una pista, un grupo, un sonido del kit), la grabación abre
+**una fila nueva de la misma parte** con ese cambio:
+
+- si lo hacés justo en el comienzo del compás (o apenas después, hasta 1/8 de compás), la fila nueva empieza en ese
+  compás;
+- si lo hacés más tarde dentro del compás, empieza en el compás siguiente.
+
+Así un corte tocado en vivo (por ejemplo, sacar el bombo un compás con EDIT + negra 1) queda en la canción como filas
+con escena. La canción tiene hasta 16 filas: muchos cortes la llenan antes.
+
 ### Forma 2: a mano (ARRANGE)
 
 **SAVE + G5** abre ARRANGE.
@@ -71,6 +82,7 @@ Una **escena** es una foto de los mutes y otros ajustes en vivo, guardada en una
 
 - qué pistas están muteadas;
 - qué grupos de la batería están muteados (KICK, SNARE, HAT, PERC);
+- qué sonidos sueltos del kit están muteados (EDIT + negras; desde la 0.0.6, las escenas guardadas antes no los tocan);
 - las macros;
 - los efectos punch-in.
 
@@ -110,8 +122,8 @@ Nada de esto cambia las notas guardadas: al soltar, o al volver a apretar, todo 
 | **GLO + negras 1–6** | una pista entera (T1..T6) |
 | **GLO + E4** | prende todo lo muteado |
 
-Cada toque prende o apaga. Una escena de ARRANGE guarda los mutes de **pistas** y de **grupos** (GLO). Para los cortes
-dentro de la canción usá esos; los sonidos sueltos (EDIT + negras) no figuran entre lo que guarda la escena.
+Cada toque prende o apaga. Una escena de ARRANGE guarda todo esto: pistas, grupos y (desde la 0.0.6) los sonidos
+sueltos.
 
 ### 2.2 Cortes de golpe, mientras mantenés (vuelven al soltar)
 
@@ -173,7 +185,8 @@ Grabá la variación con el corte en la otra toma de la pista de batería:
 1. Elegí la pista de batería.
 2. **EDIT + A3** (SIDE) y grabá ahí el patrón con el corte o el fill.
 3. **EDIT + A3** otra vez para volver a la toma normal. Usalo para cambiar entre las dos cuando quieras.
-4. **EDIT + B3** (SWITCH A/B): alterna solo, una vuelta la normal y una vuelta la del corte.
+4. **EDIT + B3** (SWITCH A/B): alterna solo, una vuelta la normal y una vuelta la del corte. Tocándola más veces
+   elegís la proporción (0.0.6): con **3A 1B** el corte suena una vuelta de cada cuatro (tabla en `GUIA-CANCION.md`).
 
 Detalles en `GUIA-CANCION.md`.
 
@@ -183,6 +196,12 @@ En **SEQ › COMP** se le pueden dar reglas a cada paso (el paso donde está el 
 
 - **FILL**: el paso suena **solo mientras mantenés FX**. Escribí un redoble en el último compás con FILL: no suena
   nunca, salvo cuando apretás FX.
+- **TRIG**: el paso suena solo en algunas vueltas (perilla 3, COND: 1:2, 3:4, FIRST…).
+- **En una batería, un solo carril (0.0.6):** FILL y TRIG pueden actuar sobre **un sonido** del paso en vez del paso
+  entero. En FILL, la **perilla 3 (LANE)** elige ALL (todo el paso) o BD, SD, CP, CH, OH, TM, RS, CB. En TRIG, la
+  perilla 3 sigue siendo la condición y la **perilla 4 (LANE)** el sonido. Ejemplos:
+  - un paso con bombo y caja, FILL en SD: el bombo suena siempre, la caja solo con FX;
+  - un paso con hat y plato, TRIG 1:4 en CB: el hat siempre, el plato una vez cada 4 vueltas.
 - **KILL**: en ese paso se corta todo lo que la pista venía sonando (un corte seco).
 - **Perilla 4, EVERY**: en qué vueltas del patrón actúa el paso. Por ejemplo **4:4** = solo en la cuarta vuelta: un
   fill automático cada 4 vueltas. **1:2** y **2:2** alternan.
@@ -227,5 +246,8 @@ la parte, también dentro de la canción.
 | un fill cada 4 vueltas, sin tocar nada | pasos con EVERY 4:4 (SEQ › COMP) |
 | un fill solo cuando lo pido | pasos con FILL (suenan con FX mantenido) |
 | una versión de la batería con el corte | SIDE B de la pista (EDIT + A3), o SWITCH (EDIT + B3) |
+| el corte cada 4 vueltas, solo | SWITCH en 3A 1B (EDIT + B3 tres veces): la toma B con el corte suena una de cada 4 |
+| que un solo sonido del paso dependa de FX o de la vuelta | FILL o TRIG con LANE (0.0.6) |
+| grabar los cortes en la canción | SONG REC y muteá en vivo: cada cambio es una fila con escena (0.0.6) |
 
 YELL es una versión de JIANT FM (Juan Jiant), basada en Felucca (Leo Kuroshita). GPL-3.0-only. No afiliado a M-VAVE.

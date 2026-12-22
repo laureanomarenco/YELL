@@ -378,34 +378,77 @@ static uint32_t live_bars(void)
     }
     return bars > CHAIN_BARS ? CHAIN_BARS : bars;
 }
+/* (YELL 0.0.6) SWITCH A/B's ways, as a step's EVERY: a passes on side A, then b on side B, round. A tap of the key
+ * turns it on at 1A 1B (0.0.3's: every pass), each tap after the next way, after the last off */
+#define SW_NMODE 8u
+static const uint8_t SW_AB[SW_NMODE][2] = {{1, 1}, {2, 1}, {3, 1}, {4, 1}, {7, 1}, {1, 2}, {1, 3}, {2, 2}};
+static uint8_t ts_mode[NTRK], ts_pos[NTRK];            /* a track's way (SW_AB), its place in the round */
+static uint8_t sec_mode[4], sec_pos, sec_bar0, sec_gen;   /* a section's; the one playing: its place, the bar its pass
+                                                           * began at (sw_bar's), the sw_gen it was counted from */
+static void sw_name(char *b, uint32_t mode)            /* "3A 1B" */
+{
+    b[0] = (char)('0' + SW_AB[mode % SW_NMODE][0]); b[1] = 'A'; b[2] = ' ';
+    b[3] = (char)('0' + SW_AB[mode % SW_NMODE][1]); b[4] = 'B'; b[5] = 0;
+}
+/* the next pass's side (1: B) from the place in the round, after taking it from the side it is on now (a SIDE turned
+ * by hand, a section gone in again: the round from the start of that side) */
+static uint32_t sw_next(uint32_t mode, uint8_t *pos, uint32_t on_b)
+{
+    uint32_t a = SW_AB[mode % SW_NMODE][0], n = a + SW_AB[mode % SW_NMODE][1];
+    if (on_b != (*pos % n >= a))
+        *pos = (uint8_t)(on_b ? a : 0u);
+    *pos = (uint8_t)((*pos + 1u) % n);
+    return *pos >= a;
+}
 /* (YELL 0.0.3) SIDE SWITCH (song_poll): a track whose last step began goes to its other take; the section looping,
  * in its pass's last bar, asks for its other side (in on the next bar, as SAVE + its SIDE key). Not while a song
- * or a quick chain plays. Failed: that switch off (the message says why) */
+ * or a quick chain plays. Failed: that switch off (the message says why). (0.0.6) Each its way: a pass whose side
+ * stays as it is changes nothing */
 static void side_switch_poll(void)
 {
-    uint32_t k, ask;
+    uint32_t k, ask, bars;
     fm1_irq_off();
     ask = ts_ask;
     ts_ask = 0;
     fm1_irq_on();
     ask &= ts_sw;
     for (k = 0; k < NTRK; k++)
-        if (((ask >> k) & 1u) && song.playing)
-            track_side_of(k, 1);
+        if (((ask >> k) & 1u) && song.playing) {
+            uint32_t on_b = (trk_alt.on >> k) & 1u;
+            if (sw_next(ts_mode[k], &ts_pos[k], on_b) != on_b)
+                track_side_of(k, 1);
+        }
+    if (live.sw_gen != sec_gen) {                     /* a section went in: its pass from its first bar */
+        sec_gen = live.sw_gen;
+        sec_bar0 = 0;
+    }
     if (live.sw && song.playing && live.cur >= 0 && live.req < 0 && !chain_busy() && !chain.armed_bar &&
-        ((live.sw >> live.cur) & 1u) && live.sw_bar + 1u >= live_bars() &&
-        section_side_of((uint32_t)live.cur, 1))
-        live.sw &= (uint8_t)~(1u << live.cur);
+        ((live.sw >> live.cur) & 1u) && (int32_t)(int8_t)(live.sw_bar - sec_bar0) + 1 >= (int32_t)(bars = live_bars())) {
+        /* (the bars into this pass, signed: right after a pass kept its side, -1 until the bar line) */
+        uint32_t s = (uint32_t)live.cur, on_b = (live.sb >> s) & 1u;
+        if (sw_next(sec_mode[s], &sec_pos, on_b) == on_b)
+            sec_bar0 = (uint8_t)(sec_bar0 + bars);     /* (the same side again: the next pass from the next bar) */
+        else if (section_side_of(s, 1))
+            live.sw &= (uint8_t)~(1u << s);
+    }
 }
 /* (YELL 0.0.3) EDIT + B3: the selected track's SIDE SWITCH on / off */
 static void track_switch(void)
 {
     uint32_t k = song.sel % NTRK;
-    char b[24] = "T1: SWITCH A/B ON";
-    ts_sw ^= (uint8_t)(1u << k);
+    char b[24] = "T1: SWITCH ";
+    if (!((ts_sw >> k) & 1u))                         /* (YELL 0.0.6) off -> 1A 1B -> .. -> 2A 2B -> off */
+        ts_sw |= (uint8_t)(1u << k), ts_mode[k] = 0;
+    else if (ts_mode[k] + 1u < SW_NMODE)
+        ts_mode[k]++;
+    else
+        ts_sw &= (uint8_t)~(1u << k);
+    ts_pos[k] = (uint8_t)((trk_alt.on >> k) & 1u ? SW_AB[ts_mode[k]][0] : 0u);
     b[1] = (char)('1' + k);
-    if (!((ts_sw >> k) & 1u))
-        str_cpy(b + 15, "OFF", 4);
+    if ((ts_sw >> k) & 1u)
+        sw_name(b + 11, ts_mode[k]);
+    else
+        str_cpy(b + 11, "OFF", 4);
     ui_say(b, "");
     if (((ts_sw >> k) & 1u) && !track_side_full())
         str_cpy(ui.msg2, "OTHER SIDE EMPTY", sizeof ui.msg2);
@@ -414,16 +457,25 @@ static void track_switch(void)
 /* (YELL 0.0.3) SAVE + F#4 G#4 A#4 C#5: section s's SIDE SWITCH on / off (it needs a side B) */
 static void section_switch(uint32_t s)
 {
-    char b[24] = "A: SWITCH A/B ON";
+    char b[24] = "A: SWITCH ";
     uint32_t bit = 1u << (s & 3u);
     b[0] = (char)('A' + (s & 3u));
     if (!(live.sw & bit) && (!project_used(s & 3u) || !(live.alt & bit))) {
         ui_message(project_used(s & 3u) ? "NO SIDE B YET" : "EMPTY SLOT");
         return;
     }
-    live.sw ^= (uint8_t)bit;
-    if (!(live.sw & bit))
-        str_cpy(b + 14, "OFF", 4);
+    if (!(live.sw & bit))                             /* (YELL 0.0.6) off -> 1A 1B -> .. -> 2A 2B -> off */
+        live.sw |= (uint8_t)bit, sec_mode[s & 3u] = 0;
+    else if (sec_mode[s & 3u] + 1u < SW_NMODE)
+        sec_mode[s & 3u]++;
+    else
+        live.sw &= (uint8_t)~bit;
+    if ((int32_t)(s & 3u) == live.cur)                /* (its round from the side it is on, this pass from now) */
+        sec_pos = (uint8_t)((live.sb & bit) ? SW_AB[sec_mode[s & 3u]][0] : 0u);
+    if (live.sw & bit)
+        sw_name(b + 10, sec_mode[s & 3u]);
+    else
+        str_cpy(b + 10, "OFF", 4);
     ui_say(b, "");
     ui.force = 1;
 }

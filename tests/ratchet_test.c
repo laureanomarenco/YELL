@@ -821,6 +821,48 @@ static int components2(void)
         seq_fill = 0;
         bad += check("FILL: only while FX is held", ok && n == 2u);
     }
+    {   /* (YELL 0.0.6) a kit's FILL / TRIG on one lane: that lane held back, the step's other hits on; a synth ignores
+         * the lane (the whole step); ALL (lane 0) as before */
+        uint32_t bd = DRUM_LANE_NOTE[0], sd = DRUM_LANE_NOTE[1], nb, ns, a, j;
+        static const uint8_t P1[1] = {60};
+        for (a = 0; a < 4u; a++) {
+            t = pat(1, P1);
+            set_engine_of(t, ENGI_DRUM); t->engine = t->eng_req;
+            t->step[0] = (step_t){{0}, 0, ST_NOTE, 0, 100};
+            t->step[0].hit = 3u;                          /* BD and SD */
+            t->step[0].comp = a < 2u ? CP_FILL : CP_TRIG;
+            t->step[0].carg = a < 2u ? CP_LANE_SET(0u, 2u) : CP_LANE_SET(0u, a == 2u ? 1u : 0u);   /* FILL on SD; TRIG 1:2 on BD, on ALL */
+            seq_fill = a == 1u;
+            seq_start();
+            n = run_steps(t, 4, nt, sizeof nt);
+            seq_fill = 0;
+            for (nb = ns = j = 0; j < n; j++) nb += nt[j] == bd, ns += nt[j] == sd;
+            if (a == 0u) ok = nb == 4u && ns == 0u;        /* FILL SD, FX up: BD alone */
+            if (a == 1u) ok &= nb == 4u && ns == 4u;       /* FX held: both */
+            if (a == 2u) ok &= nb == 2u && ns == 4u;       /* TRIG 1:2 on BD: every other loop, SD always */
+            if (a == 3u) ok &= nb == 2u && ns == 2u;       /* TRIG 1:2 on ALL: the whole step, as before */
+            if (!ok) printf("  lane: case %u: BD %u SD %u (%u notes)\n", a, nb, ns, n);
+        }
+        t = pat(1, P1); t->step[0].comp = CP_FILL; t->step[0].carg = CP_LANE_SET(0u, 2u);   /* a synth: the whole step */
+        seq_fill = 0;
+        n = run_steps(t, 2, nt, sizeof nt);
+        ok &= n == 0u;
+        bad += check("(YELL 0.0.6) a kit's FILL / TRIG on a lane: that lane only (FILL SD: BD plays; TRIG 1:2 BD: SD every loop)", ok);        {   /* the knobs: a kit's FILL KNOB 3 the lane; TRIG KNOB 3 the condition (the lane kept), KNOB 4 the lane */
+            ui_power_on();
+            set_engine_of(TSEL, ENGI_DRUM); TSEL->engine = TSEL->eng_req;
+            TSEL->step[0] = (step_t){{0}, 0, ST_NOTE, 0, 100};
+            TSEL->step[0].hit = 3u;
+            TSEL->step[0].comp = CP_FILL; TSEL->step[0].carg = 0;
+            go_page(GR_COMP); frame();
+            turn(EN_K3, 1); turn(EN_K3, 1);
+            ok = TSEL->step[0].comp == CP_FILL && CP_LANE(TSEL->step[0].carg) == 2u;
+            TSEL->step[0].comp = CP_TRIG; TSEL->step[0].carg = 0; ui.comp_at = 0; frame();
+            turn(EN_K4, 1); turn(EN_K3, 1);
+            ok &= CP_LANE(TSEL->step[0].carg) == 1u && CP_TCOND(TSEL->step[0].carg) == 1u && ST_EVERY(&TSEL->step[0]) == 0u;
+            if (!ok) printf("  lane knobs: comp %u carg %02x\n", TSEL->step[0].comp, TSEL->step[0].carg);
+            bad += check("(YELL 0.0.6) SEQ > COMP on a kit: FILL KNOB 3 LANE; TRIG KNOB 3 COND, KNOB 4 LANE (not EVERY)", ok);
+        }
+    }
     {   /* KILL: the long note before it gone, its own on */
         static const uint8_t P2[2] = {48, 67};
         uint32_t old = 0, mine = 0;
