@@ -17,8 +17,9 @@
 // held at the end of the render ends there. A note sounds 0..127 samples after the half it was sent in (the I2S half the
 // ISR renders at once): it is placed on that half's middle, within 64 samples (1.5 ms) of where it sounds.
 const RATE = 44100, BLOCK = 128, TRACKS = 6, HALF = 128;
-// (V10.6p) 6 songs: 40..63; an older backup's songs 7, 8 (64..71) are left out
-const SONG_IDS = [10, ...Array.from({ length: 24 }, (_, i) => 40 + i), 6, 7, 9, 0];   // the index, the songs, presets, live last
+// (YELL 0.0.10) the settings first (1: TRACKS 4 / 6 and LOAD, felucca_web.c web_bk_put), YELL's 8 songs: 40..71 (JIANT
+// V10.6p's 6, 40..63, left songs 7 and 8 out); the index, the songs, presets, live last
+const SONG_IDS = [1, 10, ...Array.from({ length: 32 }, (_, i) => 40 + i), 6, 7, 9, 0];
 
 // ---------------------------------------------------------------------------------------------- CRC-32, WAV, ZIP
 const CRC_T = (() => {
@@ -132,7 +133,7 @@ function tempoEvents(tempo, tick, name, rate) {
 /* standard MIDI files of paired notes: T<k>.mid (type 0) for each track with notes, SONG.mid (type 1: the tempo track,
  * then T1..T<tracks>, one MTrk each) */
 export function midiFiles(notes, tempo, tracks = TRACKS, rate = RATE, ppq = PPQ) {
-  const tick = ticker(tempo, ppq), files = [], song = [tempoEvents(tempo, tick, "JIANT FM", rate)];
+  const tick = ticker(tempo, ppq), files = [], song = [tempoEvents(tempo, tick, "YELL", rate)];
   for (let k = 1; k <= tracks; k++) {
     const evs = notes.filter((e) => e.track === k).map((e) => ({ tick: tick(e.t), bytes: e.data.slice(0, 3) }));
     const name = { tick: 0, bytes: [0xFF, 0x03, 2, ...ascii("T" + k)] };
@@ -155,6 +156,8 @@ export async function deviceFromBackup(wasmBytes, backup, seed = 0x4A49414E) {
   if (ex.web_seed) ex.web_seed(seed);
   ex.web_boot();
   const buf = ex.web_bk_buf(), max = ex.web_bk_max(), byId = new Map((backup?.objects || []).map((o) => [o.id, o]));
+  const set = byId.get(1);                              // (YELL 0.0.10) no settings in the backup: all six tracks (the
+  if (ex.web_tracks && !(set && set.bytes && set.bytes.length)) ex.web_tracks(1);   // silent ones give no file)
   for (const id of SONG_IDS) {
     const o = byId.get(id);
     if (!o || !o.bytes || !o.bytes.length) continue;
@@ -165,7 +168,7 @@ export async function deviceFromBackup(wasmBytes, backup, seed = 0x4A49414E) {
   }
   return { ex, mem };
 }
-/* one pass: the song (opts.mode "song", opts.song 0..5) or the live section looped opts.bars bars, with the parts of
+/* one pass: the song (opts.mode "song", opts.song 0..7) or the live section looped opts.bars bars, with the parts of
  * skipMask left out; opts.tail seconds after the end (the FX tails); frames capped at opts.maxFrames. Returns {l, r};
  * with opts.capture (and a firmware with notes-api.h) also midi (the notes as sent, not yet paired: pairNotes) and
  * tempo [{ t, bpm, beat }] (beat: the samples a quarter note lasts at bpm, from sample t on) */

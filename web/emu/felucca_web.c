@@ -608,7 +608,20 @@ EXPORT uint32_t web_bk_put(uint32_t id, uint32_t len)   /* the bytes in web_bk_b
         memcpy(&upf, raw, sizeof upf);
         return upf_save() == 2 ? 4u : 0u;
     }
-    return id == 1u || id == 8u || (id >= 2u && id <= 5u) ? 0u : 1u;   /* (settings, the retired bank, the current song's
+    if (id == 1u) {                                    /* (YELL 0.0.10) the settings: only what changes a render, TRACKS 4 / 6
+                                                         * (T5, T6 asleep on 4) and LOAD (the voices); before, the device's
+                                                         * defaults (TRACKS 4: the stems of a six-track song were four) */
+        persist_t p;
+        if (!len || len > sizeof p) return 0;
+        memset(&p, 0, sizeof p);
+        memcpy(&p, raw, len);
+        if (!settings_import(&p, (int)len)) return 0;  /* (not readable: the defaults, as before) */
+        ui_rec_prefs = (uint8_t)((ui_rec_prefs & ~(PREF_SIX >> 8)) | (p.favorites.factory[15][28] & (PREF_SIX >> 8)));
+        ui_load = p.favorites.factory[15][26];
+        rp_apply();
+        return 0;
+    }
+    return id == 8u || (id >= 2u && id <= 5u) ? 0u : 1u;   /* (the retired bank, the current song's
                                                          * sections: the songs' ids carry them) */
 }
 EXPORT uint32_t web_bk_len(uint32_t id)   /* the object as it is now, into web_bk_buf(): its length, 0 none */
@@ -651,6 +664,11 @@ EXPORT uint32_t web_song_play(void) { return chain_prepare(); }   /* 0 = the son
 EXPORT void web_play(uint32_t on) { transport_req = (uint8_t)(on ? 1u : 2u); }
 EXPORT uint32_t web_beat_samples(void) { return beat_samples(); }
 EXPORT uint32_t web_trk_live(void) { return trk_live; }
+EXPORT void web_tracks(uint32_t six)                    /* (YELL 0.0.10) TRACKS 4 / 6 (a backup without its settings) */
+{
+    ui_rec_prefs = (uint8_t)(six ? ui_rec_prefs | PREF_SIX >> 8 : ui_rec_prefs & ~(PREF_SIX >> 8));
+    rp_apply();
+}
 
 
 #if FELUCCA_WEB_EDITOR                                   /* (studio) the whole web editor into this emulator: web/emu/build.sh's

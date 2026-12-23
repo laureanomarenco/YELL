@@ -2724,11 +2724,28 @@ static __attribute__((noinline)) void mix_block(int32_t *out, uint32_t n)   /* (
         fxq_d[i] = send_d[i];
         fxq_r[i] = send_r[i];
     }
-    if (dly2_on())                                      /* (YELL 1.6.0) FX > DLY2, straight into the mix */
-        dly2_block(send_d2, mix_l, mix_r, n);
     if (fx_stems) {                                     /* (0.9.8) the same, traced: each part through it its own */
-        stem_slicer_bus(n);                             /* stem; (0.7.1) and the stems' FX return (stem_fx_block) */
+        int32_t d2l[CTL], d2r[CTL];                     /* stem; (0.7.1) and the stems' FX return (stem_fx_block) */
+        int d2x = dly2_on();
+        if (d2x) {                                      /* (YELL 0.0.10) DLY2 in the FX return too (it was in the mix,
+                                                         * in no channel: the stems' sum was not the mix) */
+            for (i = 0; i < n; i++)
+                d2l[i] = d2r[i] = 0;
+            dly2_block(send_d2, d2l, d2r, n);
+            for (i = 0; i < n; i++) {
+                mix_l[i] += d2l[i];
+                mix_r[i] += d2r[i];
+            }
+        }
+        stem_slicer_bus(n);
+        if (d2x)
+            for (i = 0; i < n; i++) {
+                stem_fx[0][i] += d2l[i];
+                stem_fx[1][i] += d2r[i];
+            }
     } else {
+        if (dly2_on())                                  /* (YELL 1.6.0) FX > DLY2, straight into the mix */
+            dly2_block(send_d2, mix_l, mix_r, n);
         if (slicer_fx())                                /* (JIANT 0.6.3) FX ON: the returns through the SLICER */
             for (i = 0; i < n; i++) {
                 sl_l[i] += wet[i];

@@ -54,7 +54,7 @@ export function mountBar(root, emu, opt = {}) {
     h("button", { type: "button", class: "hb " + cls, id, "aria-label": aria }, h("i", { "aria-hidden": "true" }, icon), h("b", {}, label), sub ? h("small", {}, sub) : null);
   const recB = hb("emurec", "●", t.rec, t.recSub, t.recA, "rec");
   const sel = h("select", { id: "emusong", "aria-label": t.songSel },
-    ...[0, 1, 2, 3, 4, 5].map((n) => h("option", { value: String(n) }, String(n + 1))), h("option", { value: "live" }, t.live));
+    ...[0, 1, 2, 3, 4, 5, 6, 7].map((n) => h("option", { value: String(n) }, String(n + 1))), h("option", { value: "live" }, t.live));   // (YELL: 8 songs)
   const stemsB = hb("emustems", "▤", t.stems, "ZIP", t.stemsA), audioB = hb("emuaudio", "♪", t.audio, "WAV", t.audioA), midiB = hb("emumidi", "♫", t.midi, ".mid", t.midiA);
   const expB = hb("emuexport", "⇩", t.exp, ".jfm", t.expA);
   const stat = h("p", { class: "emustat", role: "status", "aria-live": "polite" });

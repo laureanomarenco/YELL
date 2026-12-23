@@ -195,6 +195,19 @@ int main(void)
             st_check(s, sums && (V[v].mask != 0x02 || !bad));
         }
     }
+    {   /* (YELL) FX > DLY2 (straight into the mix, not a bus): in the FX return, so the sum is still the mix (until 0.0.10 in
+         * no channel); each stem still its solo render (a part left out sends nothing to it) */
+        uint32_t snd, gave, sums, bad, k;
+        song_from(42, LOAD_FULL);
+        for (k = 0; k < NPART; k++)
+            if (ENGINES[trk[k].engine] != &ENG_DRUM)
+                trk[k].p[P_DLY2] = 30;                   /* (stored the other way round: 127 none) */
+        song.g[G_D2LVL] = 110;
+        song.g[G_D2FB] = 90;
+        bad = take(nb, 1, 0, &snd, &gave, &sums);
+        st_check("(YELL) DLY2 sent from every melodic track: the stems still the solo renders, sum = mix (DLY2 in the FX return)",
+                 !bad && sums && snd >= 4u);
+    }
     printf(st_fail ? "STEMS TEST FAILED (%d)\n" : "stems: all ok\n", st_fail);
     return st_fail != 0;
 }
