@@ -608,6 +608,9 @@ recipes: [
 
 // ------------------------------------------------------------------------------------------- what's new: (YELL) YELL's versions, then JIANT FM's (README's changelog, digested)
 news: [
+  {v: "YELL 0.0.10", items: [
+    ["Stems del Studio / emulador: toman TRACKS 4 / 6 y LOAD de tu backup (antes salían 4 stems aunque usaras 6 pistas) y se pueden pedir las 8 canciones.", "Studio / emulator stems: they take TRACKS 4 / 6 and LOAD from your backup (before, 4 stems even with 6 tracks) and all 8 songs can be rendered."],
+    ["USB STEMS (8 canales): el DLY2 va en FX L/R (no estaba en ningún canal).", "USB STEMS (8 channels): DLY2 is in FX L/R (it was in no channel)."]]},
   {v: "YELL 0.0.9", items: [
     ["SWITCH A/B: la proporción se elige tocando la tecla y girando una perilla sin soltar SAVE o EDIT (ya no hace falta sostener la tecla).", "SWITCH A/B: the ratio is picked by tapping the key and turning a knob while SAVE or EDIT is still held (no need to hold the key)."],
     ["SIDE de una parte mientras suena, aunque la acabes de guardar: lo guardado espera en la memoria y al parar se escriben los dos.", "A part's SIDE while playing, even right after storing it: the stored one waits in memory and both are written when stopped."]]},
