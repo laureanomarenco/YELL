@@ -7555,6 +7555,65 @@ static void sl_key(uint32_t w)                      /* SAVE held, a white key ta
     key_down(white(w)); frame(); key_up(white(w)); frame();
     btn_up(B_SAVE); frame();
 }
+/* (YELL) STORE (SAVE + A4..) over a part with music that is not the one playing asks (STORE OVER B?); the part it is
+ * on, or an empty one, at once as ever; OCT- keeps the part, OCT+ stores. Playing: SAVED WHEN STOPPED, its SIDE key
+ * at once (what it held: side B); stored again over one not in flash yet: UNSAVED ONE REPLACED */
+static int fz_lvl_of(uint32_t s)
+{
+    return proj_import(&proj_scratch, &proj_slot[s], sizeof(project_store_t)) ? proj_scratch.t[0].p[P_LEVEL] : -1;
+}
+static void save_key(uint32_t w)
+{
+    btn_down(B_SAVE); frame();
+    key_down(white(w)); frame(); key_up(white(w)); frame();
+    btn_up(B_SAVE); frame();
+}
+static int test_store_guard(void)
+{
+    int bad = 0, ok;
+    char a[24], b[24];
+    ui_power_on();
+    trk[0].p[P_LEVEL] = 70;
+    save_key(4);                                        /* STORE A: empty, at once */
+    ok = !ui.confirm && fz_lvl_of(0) == 70 && live.cur == 0;
+    trk[0].p[P_LEVEL] = 60;
+    save_key(4);                                        /* A again (the one it is on): at once */
+    ok &= !ui.confirm && fz_lvl_of(0) == 60;
+    save_key(5);                                        /* B: empty, at once; now on B */
+    ok &= !ui.confirm && fz_lvl_of(1) == 60 && live.cur == 1;
+    trk[0].p[P_LEVEL] = 50;
+    save_key(4);                                        /* A has music, on B: asks */
+    ok &= ui.confirm == CF_STORE_OVR && ui.confirm_trk == 0u;
+    confirm_text(a, b);
+    ok &= str_eq(a, "STORE OVER A?") && str_eq(b, "OLD ONE GOES TO SIDE B");
+    press(B_OCTDN);
+    ok &= !ui.confirm && fz_lvl_of(0) == 60;
+    save_key(4); press(B_OCTUP);
+    ok &= !ui.confirm && fz_lvl_of(0) == 50 && live.cur == 0;
+    live.cur = -1;                                      /* (after power-on, another project picked: none) */
+    save_key(4);
+    ok &= ui.confirm == CF_STORE_OVR;
+    press(B_OCTDN);
+    bad += check("(YELL) STORE over another part with music asks (STORE OVER A?); its own or an empty one at once", ok);
+    live.cur = 0;
+    song.playing = 1;
+    live.alt &= (uint8_t)~4u;
+    live.dirty = 0;                                     /* (all in flash, as after a stop) */
+
+    trk[0].p[P_LEVEL] = 40;
+    section_store(2);                                   /* C empty: SAVED WHEN STOPPED, no side B */
+    ok = str_eq(ui.msg2, "SAVED WHEN STOPPED") && !(live.alt & 4u);
+    trk[0].p[P_LEVEL] = 30;
+    section_store(2);
+    ok &= str_eq(ui.msg2, "UNSAVED ONE REPLACED");
+    section_store(0);                                   /* A (stored, in flash): its side B shown at once */
+    ok &= str_eq(ui.msg2, "SAVED WHEN STOPPED") && (live.alt & 1u);
+    live.dirty = 0;
+    song.playing = 0; transport_req = 0;
+    bad += check("(YELL) STORE while playing: SAVED WHEN STOPPED, the SIDE key at once; again: UNSAVED ONE REPLACED", ok);
+    return bad;
+}
+
 /* (YELL 0.0.7) LOAD on an empty part (SAVE > PROJECT): the dialog NEW EMPTY PART D?; OK: the notes, automation and
  * other takes gone, the sounds (engine, preset, parameters, the DRUM-X kit) kept, the part the one SAVE stores into;
  * CANCEL: nothing; UNDO brings the notes back; a stored part loads as before */
@@ -12509,6 +12568,7 @@ int main(void)
     bad += test_lane_mutes();
     bad += test_switch_keys();                           /* (YELL 0.0.7) */
     bad += test_new_part();
+    bad += test_store_guard();
     bad += test_seq_tools();
     bad += test_menu_prefs();
     bad += test_style();

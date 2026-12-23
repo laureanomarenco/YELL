@@ -2453,6 +2453,8 @@ static void ui_input_frame(void)
                     gp.genre = GEN_EXPLORE;             /* (0.8.6) GEN's GENRE as at power-on: EXPLORE */
                     ui_message("NEW PROJECT");
                 }
+            } else if (kind == CF_STORE_OVR) {          /* (YELL) OK: stored (what it held: its side B) */
+                section_store(ui.confirm_trk & 3u);
             } else if (kind == CF_NEW_PART) {           /* (YELL 0.0.7) a new part in an empty slot: every track's
                                                          * steps, automation and other take gone, the punch-in lane;
                                                          * the sounds, the kit, the mix as they were; SAVE stores there */

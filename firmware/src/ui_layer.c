@@ -46,6 +46,7 @@ static void quick_chain(const uint8_t *s, uint32_t n);
 static void song_rec_toggle(void);
 static int song_select(uint32_t n);
 static int project_used(uint32_t slot);
+static void confirm_open(uint32_t kind, uint32_t trk);
 static void section_side(uint32_t s);                   /* (YELL) the SIDES: a section's, a track's (song_main.c) */
 static void track_side(void);
 static int track_side_full(void);                       /* (YELL) the take it goes to has notes (song_main.c) */
@@ -456,8 +457,14 @@ static void song_key(uint32_t p)
             }
             ui_message(b);
         }
-    } else if (p < SK_STORE + 4u) {
-        section_store(p - SK_STORE);
+    } else if (p < SK_STORE + 4u) {                     /* (YELL) over a part with music that is not the one playing
+                                                         * (after power-on, another project picked, another part):
+                                                         * asks; the one it is on or an empty one: at once, as ever */
+        k = p - SK_STORE;
+        if (project_used(k) && live.cur != (int8_t)k)
+            confirm_open(CF_STORE_OVR, k);
+        else
+            section_store(k);
     } else if (p >= SK_SIDE && p < SK_SIDE + 4u) {      /* (YELL) */
         section_side(p - SK_SIDE);
     } else if (p == SK_MODE) {

@@ -87,3 +87,23 @@ filas. Reemplaza la canción anterior.
 
 **Escucharla:** en ARRANGE, PLAY toca la canción. Desde otra pantalla, SAVE + E5 elige LOOP (lo que estás editando) o
 SONG. Mientras suena no se puede editar, y al terminar vuelve la música que tenías antes.
+
+
+## Guardar sin miedo (cómo funciona y qué te protege)
+
+- **Cada parte tiene dos lados.** Al guardar (SAVE + A4 B4 C5 D5… la tecla STORE de la parte), lo nuevo queda en el
+  **side A** y lo que tenía antes pasa al **side B**. Si te equivocaste, SAVE + la tecla SIDE de esa parte lo trae de
+  vuelta. Ojo: hay **solo dos**. Si guardás otra vez encima, lo de antes de antes se pierde.
+- **Guardar lo mismo dos veces no borra nada:** si no cambiaste nada, no se escribe.
+- **STORE pregunta antes de pisar** (desde la versión que viene): si la parte ya tiene algo y **no es la que estás
+  tocando**, aparece `STORE OVER B?` (abajo: `OLD ONE GOES TO SIDE B`). OCT+ guarda, OCT− cancela. Pasa sobre todo
+  después de prender el equipo o de cambiar de proyecto con la perilla 1 de SAVE › PROJECT, porque ahí lo que suena
+  sigue siendo lo de antes: era la forma más fácil de pisar una parte de otro proyecto sin darte cuenta. Sobre la parte
+  en la que estás trabajando, o sobre una vacía, guarda enseguida como siempre.
+- **Mientras suena, se guarda al parar.** Escribir el flash corta el sonido, así que con PLAY lo guardado queda en la
+  memoria y se escribe cuando parás. La pantalla lo dice (`SAVED WHEN STOPPED`) y la tecla STORE titila hasta que se
+  escribió. **Si apagás el equipo sin parar, eso se pierde.** Si guardás dos veces la misma parte antes de parar, solo
+  queda la última (dice `UNSAVED ONE REPLACED`); el side B es lo que la parte tenía antes de que empezaras a tocar.
+- **Empezar algo nuevo:** en SAVE › PROJECT, elegí un proyecto y una parte vacía y hacé LOAD: `NEW EMPTY PART A?`.
+  Quedan tus sonidos, sin notas, y lo que guardes va ahí (ver `GUIA-ARRANGEMENT-Y-CORTES.md`).
+- **Antes de algo grande:** un backup desde el editor web guarda todos los proyectos en tu PC.

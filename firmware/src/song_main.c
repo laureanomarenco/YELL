@@ -200,13 +200,28 @@ static void section_store(uint32_t s)
         return;
     }
     proj_wire_gen++;
-    if (!((live.swap >> s) & 1u) || memcmp(&proj_slot[s], &proj_wire, sizeof proj_slot[s]))   /* (YELL: the side just */
-        live.dirty |= (uint8_t)(1u << s);             /* changed to, stored as it is: nothing new) */
-    memcpy(&proj_slot[s], &proj_wire, sizeof proj_slot[s]);
-    live.cur = (int8_t)s;
-    if ((live.dirty >> s) & 1u)
-        live.sb &= (uint8_t)~(1u << s);               /* (YELL) the new one is side A, the one it replaced side B */
-    ui_say("STORED ", b);
+    {
+        uint32_t bit = 1u << s;
+        int fl = 1, had = project_used(s), was = (live.dirty & bit) != 0u,
+            differs = memcmp(&proj_slot[s], &proj_wire, sizeof proj_slot[s]) != 0;
+        if (!((live.swap >> s) & 1u) || differs)      /* (YELL: the side just changed to, stored as it is: nothing new) */
+            live.dirty |= (uint8_t)bit;
+        memcpy(&proj_slot[s], &proj_wire, sizeof proj_slot[s]);
+        live.cur = (int8_t)s;
+        if ((live.dirty >> s) & 1u)
+            live.sb &= (uint8_t)~bit;                 /* (YELL) the new one is side A, the one it replaced side B */
+        ui_say("STORED ", b);
+#if FELUCCA_FLASH
+        fl = flash_ok;                                /* (RAM only: no flash to wait for) */
+#endif
+        if (fl && transport_busy() && (live.dirty & bit)) { /* (YELL) playing: RAM's until stopped (a flash erase would cut the
+                                                       * sound). Its SIDE key at once as it will be (what it held: side
+                                                       * B); again over one not in flash yet: that one is not kept */
+            if (had && differs)
+                live.alt |= (uint8_t)bit;
+            str_cpy(ui.msg2, was && differs ? "UNSAVED ONE REPLACED" : "SAVED WHEN STOPPED", sizeof ui.msg2);
+        }
+    }
     if (proj_alt_lost)
         str_cpy(ui.msg2, "NO ROOM FOR T SIDES", sizeof ui.msg2);
 }

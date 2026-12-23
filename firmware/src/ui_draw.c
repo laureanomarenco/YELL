@@ -2037,6 +2037,11 @@ static void confirm_text(char *a, char *b)
     case CF_CLEAR_ALL:
         str_cpy(a, "CLEAR ALL SEQUENCES?", 24);
         break;
+    case CF_STORE_OVR:                               /* (YELL) SAVE + A4..: over a part that is not the one playing */
+        str_cpy(a, "STORE OVER A?", 24);
+        a[11] = (char)('A' + (k & 3u));
+        str_cpy(b, "OLD ONE GOES TO SIDE B", 24);
+        break;
     case CF_NEW_PART:                                /* (YELL 0.0.7) LOAD on an empty part: start there */
         str_cpy(a, "NEW EMPTY PART A?", 24);
         a[15] = (char)('A' + (k & 3u));
