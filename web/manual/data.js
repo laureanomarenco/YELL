@@ -608,6 +608,10 @@ recipes: [
 
 // ------------------------------------------------------------------------------------------- what's new: (YELL) YELL's versions, then JIANT FM's (README's changelog, digested)
 news: [
+  {v: "YELL 0.0.7", items: [
+    ["SWITCH A/B: un toque prende, otro apaga (en la 0.0.6 cada toque pasaba a otra proporción y costaba apagarlo). La proporción se elige con la tecla mantenida y cualquier perilla.", "SWITCH A/B: one tap on, another off (in 0.0.6 each tap went to another ratio and it was hard to turn off). The ratio is picked with the key held and any knob."],
+    ["Las voces gritadas son ahora todas del tipo de SCREAM, sin palabras: PUNK SCREAM, GANG SCREAM, GRITO, LOW SCREAM y SCREAM.", "The shouted voices are now all of SCREAM's kind, without words: PUNK SCREAM, GANG SCREAM, GRITO, LOW SCREAM and SCREAM."],
+    ["LOAD sobre una parte vacía (SAVE › PROJECT) pregunta NEW EMPTY PART: con OK empezás ahí con los mismos sonidos y el mismo kit, sin notas.", "LOAD on an empty part (SAVE › PROJECT) asks NEW EMPTY PART: OK starts there with the same sounds and kit, no notes."]]},
   {v: "YELL 0.0.6", items: [
     ["En una batería, FILL y TRIG (SEQ › COMP) pueden actuar sobre un solo sonido del paso: FILL con la perilla 3 (LANE: ALL, BD, SD, CP, CH, OH, TM, RS, CB), TRIG con la perilla 4. Por ejemplo, la caja solo con FX y el bombo siempre, o el plato una vez cada 4 vueltas.", "On a drum kit, FILL and TRIG (SEQ › COMP) can act on one sound of the step: FILL with knob 3 (LANE: ALL, BD, SD, CP, CH, OH, TM, RS, CB), TRIG with knob 4. For example the snare only with FX and the kick always, or the cymbal once every 4 loops."],
     ["SONG REC graba los mutes: muteá o desmuteá una pista, un grupo o un sonido del kit mientras grabás y la canción tiene una fila nueva con esa escena (en ese compás si fue al principio, si no en el siguiente). Las escenas guardan también los sonidos sueltos del kit.", "SONG REC records the mutes: mute or unmute a track, a group or a kit sound while recording and the song gets a new row with that scene (on that bar if it was at its start, else on the next). Scenes also keep the kit's single sounds."],
