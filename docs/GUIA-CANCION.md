@@ -95,7 +95,7 @@ SONG. Mientras suena no se puede editar, y al terminar vuelve la música que ten
   **side A** y lo que tenía antes pasa al **side B**. Si te equivocaste, SAVE + la tecla SIDE de esa parte lo trae de
   vuelta. Ojo: hay **solo dos**. Si guardás otra vez encima, lo de antes de antes se pierde.
 - **Guardar lo mismo dos veces no borra nada:** si no cambiaste nada, no se escribe.
-- **STORE pregunta antes de pisar** (desde la versión que viene): si la parte ya tiene algo y **no es la que estás
+- **STORE pregunta antes de pisar** (desde la 0.0.8): si la parte ya tiene algo y **no es la que estás
   tocando**, aparece `STORE OVER B?` (abajo: `OLD ONE GOES TO SIDE B`). OCT+ guarda, OCT− cancela. Pasa sobre todo
   después de prender el equipo o de cambiar de proyecto con la perilla 1 de SAVE › PROJECT, porque ahí lo que suena
   sigue siendo lo de antes: era la forma más fácil de pisar una parte de otro proyecto sin darte cuenta. Sobre la parte
