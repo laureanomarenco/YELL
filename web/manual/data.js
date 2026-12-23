@@ -608,6 +608,9 @@ recipes: [
 
 // ------------------------------------------------------------------------------------------- what's new: (YELL) YELL's versions, then JIANT FM's (README's changelog, digested)
 news: [
+  {v: "YELL 0.0.9", items: [
+    ["SWITCH A/B: la proporción se elige tocando la tecla y girando una perilla sin soltar SAVE o EDIT (ya no hace falta sostener la tecla).", "SWITCH A/B: the ratio is picked by tapping the key and turning a knob while SAVE or EDIT is still held (no need to hold the key)."],
+    ["SIDE de una parte mientras suena, aunque la acabes de guardar: lo guardado espera en la memoria y al parar se escriben los dos.", "A part's SIDE while playing, even right after storing it: the stored one waits in memory and both are written when stopped."]]},
   {v: "YELL 0.0.8", items: [
     ["STORE pregunta antes de pisar: si la parte tiene algo y no es la que estás tocando (al prender, después de cambiar de proyecto), STORE OVER B? (lo de antes pasa al side B).", "STORE asks before overwriting: if the part holds music and is not the one playing (after power-on, after changing project), STORE OVER B? (what it held goes to side B)."],
     ["Guardar mientras suena: se escribe al parar y la pantalla lo dice (SAVED WHEN STOPPED; UNSAVED ONE REPLACED si lo guardás de nuevo antes de parar). La tecla SIDE muestra el side B enseguida.", "Storing while playing: written when stopped, and the screen says so (SAVED WHEN STOPPED; UNSAVED ONE REPLACED if stored again before stopping). The SIDE key shows side B at once."]]},
