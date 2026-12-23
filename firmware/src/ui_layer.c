@@ -182,6 +182,7 @@ static void layer_arm(uint32_t pressed, uint32_t now)
     for (l = LAYER_FX; l < LAYER_N; l++)
         if ((pressed & ly_bit(l)) && ly_avail(l)) {
             lys.used = 0;
+            lys.swk = 0;                                /* (YELL 0.0.9) a SWITCH's knobs: only after its tap here */
             ui.ly = (uint8_t)l;
             ui.ly_t0 = (now & ~15u) | 1u | (layer_allowed() ? 0u : LY_DEAD);
             return;
@@ -719,8 +720,9 @@ static void layer_knob(uint32_t k, int32_t s)
 {
     uint32_t l = layer_open();
     lys.used = 1;
-    if ((l == LAYER_EDIT || l == LAYER_SAVE) && lys.swk && ((kb_layer >> (lys.swk - 1u)) & 1u)) {
-        if (lys.sws < 4u) section_switch_way(lys.sws, s); /* (YELL 0.0.7) a SWITCH key held: its way */
+    if ((l == LAYER_EDIT || l == LAYER_SAVE) && lys.swk) {   /* (YELL 0.0.9) a SWITCH key tapped in this layer: */
+        if (lys.sws < 4u) section_switch_way(lys.sws, s); /* any knob its way until the layer closes (0.0.7 wanted the
+                                                           * key held too: three hands, SAVE / EDIT, the key, a knob) */
         else track_switch_way(s);
         return;
     }

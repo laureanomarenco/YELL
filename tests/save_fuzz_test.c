@@ -14,10 +14,11 @@ static void live_return(unsigned m) { (void)m; }            /* (ui_live.c, not h
 #define FZ_SONGS 3u
 typedef struct { int has_a, a, has_b, b, onb; } fz_part_t;
 static fz_part_t fz_fl[FZ_SONGS][4];                        /* the model of the flash (the sides) */
-static int fz_rhas[4], fz_rv[4], fz_drt[4], fz_swp[4];     /* playing: RAM's part, stored / side changed since */
+static int fz_rhas[4], fz_rv[4], fz_drt[4], fz_swp[4], fz_pnd[4];   /* playing: RAM's part, stored / side changed
+                                                                     * since; (0.0.9) on side B with the A waiting */
 static uint32_t fz_seed;
 static char fz_log[4096];
-static int fz_twice;                                        /* stored twice while playing (FZ_SECOND below) */
+static int fz_twice, fz_pends;                                        /* stored twice while playing (FZ_SECOND below) */
 static uint32_t fz_rand(uint32_t n)
 {
     fz_seed = fz_seed * 1664525u + 1013904223u;
@@ -39,7 +40,7 @@ static void fz_power_off(void)
     song.playing = 0; transport_req = 0; chain.running = 0;
     memset(proj_slot, 0, sizeof proj_slot);
     live.cur = live.req = -1;
-    live.dirty = live.swap = live.alt = live.sb = 0;
+    live.dirty = live.swap = live.alt = live.sb = live.pend = 0;
     song_index_load();
     for (i = 0; i < 4u; i++)
         proj_fetch(i);
@@ -56,7 +57,7 @@ static void fz_begin(void)
     }
     for (i = 0; i < G_COUNT; i++) song.g[i] = (int16_t)clamp(song.g[i], GP[i].min, GP[i].max);
     live.cur = live.req = -1;
-    live.dirty = live.swap = live.alt = live.sb = 0;
+    live.dirty = live.swap = live.alt = live.sb = live.pend = 0;
     trk_alt.len = trk_alt.on = trk_alt.has = 0;
     song_cur = 0;
     song_index_load();
@@ -80,7 +81,7 @@ static void fz_play(void)
 {
     uint32_t s;
     for (s = 0; s < 4u; s++) {
-        fz_rhas[s] = fz_fl[song_cur][s].has_a; fz_rv[s] = fz_fl[song_cur][s].a; fz_drt[s] = fz_swp[s] = 0;
+        fz_rhas[s] = fz_fl[song_cur][s].has_a; fz_rv[s] = fz_fl[song_cur][s].a; fz_drt[s] = fz_swp[s] = fz_pnd[s] = 0;
     }
     song.playing = 1;
 }
@@ -90,11 +91,14 @@ static void fz_flush_model(void)
     uint32_t s;
     for (s = 0; s < 4u; s++) {
         fz_part_t *p = &fz_fl[song_cur][s];
-        if (fz_swp[s] && !fz_drt[s]) fz_side_model(p);
+        if (fz_pnd[s]) {                                /* (0.0.9) on side B (the flash's), the A waiting in RAM */
+            int bv = fz_swp[s] ? p->b : p->a;
+            if (bv != fz_rv[s]) { p->a = bv; p->b = fz_rv[s]; p->has_b = 1; p->onb = 1; }
+        } else if (fz_swp[s] && !fz_drt[s]) fz_side_model(p);
         else if (fz_swp[s]) {                           /* changed, then stored over: the side it was on is side B */
             p->a = fz_rv[s]; p->onb = 0;
         } else if (fz_drt[s]) fz_store_model(p, fz_rv[s]);
-        fz_drt[s] = fz_swp[s] = 0;
+        fz_drt[s] = fz_swp[s] = fz_pnd[s] = 0;
     }
 }
 static void fz_stop(void)
@@ -146,15 +150,25 @@ static int fz_run(uint32_t seed, uint32_t steps, char *why)
             section_store(s);
             song_poll();
             if (!song.playing) { fz_store_model(p, v); break; }
-            if (!fz_swp[s] || v != fz_rv[s]) fz_drt[s] = 1;
-            fz_rhas[s] = 1; fz_rv[s] = v;
+            if (v != fz_rv[s] || fz_pnd[s]) fz_drt[s] = 1;
+            fz_rhas[s] = 1; fz_rv[s] = v; fz_pnd[s] = 0;
             break;
         }
         case 4:                                         /* SIDE s */
+            int alt = (live.alt >> s) & 1u;
             sprintf(b, "SD%c%s", 'A' + s, song.playing ? "p" : ""); fz_say(b);
             section_side(s);
             if (!song.playing) { fz_side_model(p); live.req = -1; break; }
-            if (fz_drt[s] || !p->has_a || !p->has_b) break;   /* (STOP TO CHANGE SIDE, no side B) */
+            if (fz_drt[s]) {                            /* (0.0.9) stored while playing: to its side B and back */
+                if (fz_pnd[s]) fz_pnd[s] = 0;
+                else if (alt) {
+                    if (!(fz_swp[s] ? p->has_b : p->has_a)) { sprintf(why, "SIDE %c playing: a side B shown, none", 'A' + s); return 1; }
+                    fz_pnd[s] = 1; fz_pends++;
+                }
+                if (((live.pend >> s) & 1u) != (uint32_t)fz_pnd[s]) { sprintf(why, "SIDE %c playing: waiting %d, model %d", 'A' + s, (live.pend >> s) & 1u, fz_pnd[s]); return 1; }
+                break;
+            }
+            if (!p->has_a || !p->has_b) break;          /* (no side B) */
             fz_swp[s] ^= 1;
             fz_rv[s] = fz_swp[s] ? p->b : p->a;
             break;
@@ -240,7 +254,7 @@ int main(void)
         }
         bad += check("(YELL) a power cut at any point of a STORE or a SAVE: the part as it was, or the new one", ok);
     }
-    printf("save fuzz: %u runs of 60 steps, %u disagree with the model; stored twice while playing %d times\n", 3000u, fails, fz_twice);
+    printf("save fuzz: %u runs of 60 steps, %u disagree with the model; stored twice while playing %d times, to side B with the A waiting %d times\n", 3000u, fails, fz_twice, fz_pends);
     bad += check("(YELL) the save circuit: the parts, their sides and the side shown as the model says", fails == 0u);
     if (bad) printf("save fuzz: %d FAILED\n", bad);
     else printf("save fuzz: all ok\n");

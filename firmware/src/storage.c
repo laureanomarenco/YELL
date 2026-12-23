@@ -380,6 +380,35 @@ static int st_side_save(uint32_t obj, const void *src, uint32_t len)
         return -1;
     return st_put(obj, src, len, (uint32_t)o, c.seq + 1u, c.rsv[0] == ST_MARK_B ? ST_MARK_NONE : ST_MARK_B);
 }
+/* (YELL 0.0.9) a part on its side B while its new side A waited in RAM (stored, then SIDE, while playing): the B one
+ * (other: 0 the current copy, 1 the other copy) becomes the current, marked B; src (the A) the other copy. B first over
+ * the copy it is not in, then A over the one it was in: a power cut never loses the side it is on (tmp: room for B,
+ * ST_PAYLOAD_MAX). The same as src: nothing to write (1: written, 0: not, <0 failed) */
+static int st_pend_save(uint32_t obj, int other, const void *src, uint32_t len, void *tmp)
+{
+    st_hdr_t c, h;
+    int cur = st_current(obj, &c), bs, rc;
+    uint32_t blen;
+    if (cur < 0)
+        return st_save(obj, src, len) ? -1 : 1;
+    if (other) {
+        if (st_other(obj, &c, &h) < 0)
+            return st_save(obj, src, len) ? -1 : 1;
+        bs = cur ^ 1;
+        blen = h.len;
+    } else {
+        bs = cur;
+        blen = c.len;
+    }
+    if (blen == len && !memcmp(st_buf, src, len))
+        return 0;
+    memcpy(tmp, st_buf, blen);
+    if ((rc = st_put(obj, tmp, blen, (uint32_t)(bs ^ 1), c.seq + 1u, ST_MARK_B)) != 0)
+        return rc;
+    if ((rc = st_put(obj, src, len, (uint32_t)bs, c.seq, ST_MARK_NONE)) != 0)
+        return rc;
+    return 1;
+}
 /* src over the CURRENT copy, the other side kept (tmp: room for it, at least ST_PAYLOAD_MAX): a rename, a save over a
  * side just picked. The new one goes over the other copy first, then the other side back over the old one, so a power
  * cut never loses the current side */

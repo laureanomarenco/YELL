@@ -7654,14 +7654,22 @@ static int test_switch_keys(void)
     ok = ((ts_sw >> 1) & 1u) && msg_is("T2: SWITCH 1A 1B");
     key_down(white(3)); frame(); key_up(white(3)); frame();
     ok &= !((ts_sw >> 1) & 1u) && msg_is("T2: SWITCH OFF");
-    key_down(white(3)); frame();                         /* held (on again), KNOB 1 two detents right: 3A 1B */
+    key_down(white(3)); frame(); key_up(white(3)); frame();   /* tapped (on again), let go; KNOB 1 two detents
+                                                                 * right, EDIT still held: 3A 1B (0.0.9: no hand
+                                                                 * left to hold the key too) */
     turn(EN_K1, 1); frame(); turn(EN_K1, 1); frame();
-    key_up(white(3)); frame();
     ok &= ((ts_sw >> 1) & 1u) && msg_is("T2: SWITCH 3A 1B");
     key_down(white(3)); frame(); key_up(white(3)); frame();
     ok &= !((ts_sw >> 1) & 1u);
     btn_up(B_EDIT); frame();
-    bad += check("(YELL 0.0.7) EDIT + B3 SWITCH: a tap on, a tap off; held + a knob its way (3A 1B)", ok);
+    {   /* EDIT again, no SWITCH tapped: a knob is EDIT's, the way not touched */
+        uint8_t m = ts_mode[1];
+        btn_down(B_EDIT); frame();
+        turn(EN_K1, 1); frame();
+        ok &= ts_mode[1] == m && !((ts_sw >> 1) & 1u);
+        btn_up(B_EDIT); frame();
+    }
+    bad += check("(YELL 0.0.7; 0.0.9) EDIT + B3 SWITCH: a tap on, a tap off; tapped, EDIT held + a knob: its way (3A 1B)", ok);
     {   /* a section: SAVE + F#4 (A), with a side B */
         uint32_t bit = 1u;
         section_store(0); song_poll();                  /* (A stored, a side B to change to) */

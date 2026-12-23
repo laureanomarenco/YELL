@@ -67,7 +67,7 @@ static int song_stage(uint32_t s, uint32_t row)
 {
     project_t *p = &proj_scratch;
     uint32_t k, i;
-    if (!proj_import(p, &proj_slot[s & 3u], sizeof(project_store_t)))
+    if (!sec_import(p, s))                              /* (YELL 0.0.9: the side it is on) */
         return 1;
     sec_stage.ready = 0;
     for (k = 0; k < NTRK; k++) {
@@ -145,7 +145,7 @@ static int section_load(uint32_t s)
     uint8_t row = ui.song_row;
     int rc;
     proj_lfo_keep = 1;                                  /* (0.9.18: the song plays on, MODE FREE's LFOs not faded again) */
-    rc = !proj_import(&proj_scratch, &proj_slot[s & 3u], sizeof(project_store_t)) || project_restore_runtime(&proj_scratch);
+    rc = !sec_import(&proj_scratch, s) || project_restore_runtime(&proj_scratch);
     proj_lfo_keep = 0;
     if (rc)
         return 1;
@@ -204,8 +204,9 @@ static void section_store(uint32_t s)
         uint32_t bit = 1u << s;
         int fl = 1, had = project_used(s), was = (live.dirty & bit) != 0u,
             differs = memcmp(&proj_slot[s], &proj_wire, sizeof proj_slot[s]) != 0;
-        if (!((live.swap >> s) & 1u) || differs)      /* (YELL: the side just changed to, stored as it is: nothing new) */
-            live.dirty |= (uint8_t)bit;
+        if (differs || (live.pend & bit))             /* (YELL: as it is: nothing new; 0.0.9 on side B with an A waiting: */
+            live.dirty |= (uint8_t)bit;               /* this one is the A, the one it is on the B) */
+        live.pend &= (uint8_t)~bit;
         memcpy(&proj_slot[s], &proj_wire, sizeof proj_slot[s]);
         live.cur = (int8_t)s;
         if ((live.dirty >> s) & 1u)
@@ -217,13 +218,51 @@ static void section_store(uint32_t s)
         if (fl && transport_busy() && (live.dirty & bit)) { /* (YELL) playing: RAM's until stopped (a flash erase would cut the
                                                        * sound). Its SIDE key at once as it will be (what it held: side
                                                        * B); again over one not in flash yet: that one is not kept */
-            if (had && differs)
+            if (had && differs && !was)               /* (0.0.9: the flash holds the one before; stored before while
+                                                       * playing: as that store left it) */
                 live.alt |= (uint8_t)bit;
             str_cpy(ui.msg2, was && differs ? "UNSAVED ONE REPLACED" : "SAVED WHEN STOPPED", sizeof ui.msg2);
         }
     }
     if (proj_alt_lost)
         str_cpy(ui.msg2, "NO ROOM FOR T SIDES", sizeof ui.msg2);
+}
+/* (YELL 0.0.9) playing, section s stored and not in flash yet: SIDE goes to its side B anyway (the flash's, read), the new
+ * A kept in RAM (live.pend); again: back to the A. Both into flash once stopped (sec_flush). 0: changed */
+static int section_side_pend(uint32_t s, int sw)
+{
+    char b[12] = "A: SIDE B";
+    uint32_t bit = 1u << s;
+    b[0] = (char)('A' + s);
+    if (!(live.pend & bit)) {
+        if (!(live.alt & bit)) {
+            ui_message("NO SIDE B YET");
+            return 1;
+        }
+        live.pend |= (uint8_t)bit;
+        if (!sec_import(&proj_scratch, s)) {          /* (its side B is there to read) */
+            live.pend &= (uint8_t)~bit;
+            ui_message("NO SIDE B YET");
+            return 1;
+        }
+        live.pend &= (uint8_t)~bit;
+    }
+    if (live.cur == (int8_t)s && !sw)
+        undo_mark();
+    live.pend ^= (uint8_t)bit;
+    if (live.pend & bit) live.sb |= (uint8_t)bit;
+    else live.sb &= (uint8_t)~bit;
+    b[8] = (live.pend & bit) ? 'B' : 'A';
+    if (live.cur == (int8_t)s || live.req == (int8_t)s) {
+        if (section_jump(s))
+            return 1;
+        ui_say(b, "");
+        if (!sw)
+            str_cpy(ui.msg2, "NEXT BAR", sizeof ui.msg2);
+    } else
+        ui_say(b, "");
+    ui.force = 1;
+    return 0;
 }
 /* (YELL) SAVE held, G4 A4 B4 C5: section s changes sides, between what it holds and what it held before its last save
  * (storage.c st_other). The one playing goes in as a jump does (stopped: now; playing: on the next bar; UNDO: the
@@ -244,10 +283,8 @@ static int section_side_of(uint32_t s, int sw)
     if (flash_ok) {
         int n;
         if (live.dirty & bit) {                       /* stored while playing, not in flash yet: it would be lost */
-            if (transport_busy()) {
-                ui_message("STOP TO CHANGE SIDE");
-                return 1;
-            }
+            if (transport_busy())
+                return section_side_pend(s, sw);      /* (YELL 0.0.9: was STOP TO CHANGE SIDE) */
             if (sec_flush(s)) {
                 ui_message("SAVE ERROR");
                 return 1;
@@ -461,8 +498,8 @@ static void track_switch(void)
     else
         str_cpy(b + 11, "OFF", 4);
     ui_say(b, "");
-    if (((ts_sw >> k) & 1u) && !track_side_full())
-        str_cpy(ui.msg2, "OTHER SIDE EMPTY", sizeof ui.msg2);
+    if ((ts_sw >> k) & 1u)                            /* (YELL 0.0.9) how to pick its way (EDIT still held) */
+        str_cpy(ui.msg2, track_side_full() ? "TURN A KNOB: THE RATIO" : "OTHER SIDE EMPTY", sizeof ui.msg2);
     ui.force = 1;
 }
 /* (YELL 0.0.3) SAVE + F#4 G#4 A#4 C#5: section s's SIDE SWITCH on / off (it needs a side B) */
@@ -483,9 +520,11 @@ static void section_switch(uint32_t s)
     else
         str_cpy(b + 10, "OFF", 4);
     ui_say(b, "");
+    if (live.sw & bit)                                /* (YELL 0.0.9) how to pick its way (SAVE still held) */
+        str_cpy(ui.msg2, "TURN A KNOB: THE RATIO", sizeof ui.msg2);
     ui.force = 1;
 }
-/* (YELL 0.0.7) the key held, a knob: the way one on / back (1A 1B .. 2A 2B), the SWITCH on */
+/* (YELL 0.0.7; 0.0.9 the key tapped, the layer still held) a knob: the way one on / back (1A 1B .. 2A 2B), the SWITCH on */
 static void track_switch_way(int32_t d)
 {
     uint32_t k = song.sel % NTRK;
@@ -601,7 +640,7 @@ static int song_flush(void)
 #else
     (void)k;
 #endif
-    live.dirty = live.swap = 0;
+    live.dirty = live.swap = live.pend = 0;
     return 0;
 }
 /* (JIANT) the index changed outside the rows (a scene): into flash as the rows go (song_poll) */
@@ -742,7 +781,7 @@ static void song_poll(void)
         for (k = 0; k < 4u; k++)
             (void)sec_flush(k);                       /* (a failed write stays dirty: tried again) */
 #else
-    live.dirty = live.swap = 0;
+    live.dirty = live.swap = live.pend = 0;
     song_idx_dirty = 0;
 #endif
 }

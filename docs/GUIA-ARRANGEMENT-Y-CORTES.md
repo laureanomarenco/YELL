@@ -191,8 +191,8 @@ Grabá la variación con el corte en la otra toma de la pista de batería:
 1. Elegí la pista de batería.
 2. **EDIT + A3** (SIDE) y grabá ahí el patrón con el corte o el fill.
 3. **EDIT + A3** otra vez para volver a la toma normal. Usalo para cambiar entre las dos cuando quieras.
-4. **EDIT + B3** (SWITCH A/B): alterna solo, una vuelta la normal y una vuelta la del corte. Con la tecla
-   mantenida, girando una perilla, elegís la proporción (0.0.6): con **3A 1B** el corte suena una vuelta de cada
+4. **EDIT + B3** (SWITCH A/B): alterna solo, una vuelta la normal y una vuelta la del corte. Tocando la
+   tecla y girando una perilla sin soltar EDIT, elegís la proporción (0.0.6; así desde la 0.0.9): con **3A 1B** el corte suena una vuelta de cada
    cuatro (tabla en `GUIA-CANCION.md`).
 
 Detalles en `GUIA-CANCION.md`.
@@ -253,7 +253,7 @@ la parte, también dentro de la canción.
 | un fill cada 4 vueltas, sin tocar nada | pasos con EVERY 4:4 (SEQ › COMP) |
 | un fill solo cuando lo pido | pasos con FILL (suenan con FX mantenido) |
 | una versión de la batería con el corte | SIDE B de la pista (EDIT + A3), o SWITCH (EDIT + B3) |
-| el corte cada 4 vueltas, solo | SWITCH en 3A 1B (EDIT + B3 mantenida, perilla 2 clics a la derecha): la toma B con el corte suena una de cada 4 |
+| el corte cada 4 vueltas, solo | SWITCH en 3A 1B (EDIT + B3, y sin soltar EDIT la perilla 2 clics a la derecha): la toma B con el corte suena una de cada 4 |
 | que un solo sonido del paso dependa de FX o de la vuelta | FILL o TRIG con LANE (0.0.6) |
 | grabar los cortes en la canción | SONG REC y muteá en vivo: cada cambio es una fila con escena (0.0.6) |
 

@@ -46,9 +46,12 @@ Cada proyecto tiene 4, y hay 8 proyectos. Con **SAVE** mantenido:
 - **Un instrumento:** EDIT mantenido + **B3** (SWITCH A/B; la tecla al lado de SIDE). El instrumento elegido cambia de
   toma cada vez que termina su patrón: arranca la otra desde el paso 1, con su propio largo. La tecla se enciende
   mientras está prendido. Si la otra toma está vacía, avisa OTHER SIDE EMPTY: queda una vuelta sí y una vuelta no.
-- **Proporciones (desde la 0.0.6; así desde la 0.0.7):** un toque de la tecla prende y otro toque apaga. Para elegir
-  la proporción, **mantené la tecla y girá cualquier perilla**: a la derecha avanza, a la izquierda vuelve (y queda
-  prendido). La pantalla dice cuál quedó (por ejemplo `T1: SWITCH 3A 1B`). Al volver a prenderlo usa la última:
+- **Proporciones (desde la 0.0.6; así desde la 0.0.9):** un toque de la tecla prende y otro toque apaga. Para elegir
+  la proporción: **tocá la tecla y, sin soltar SAVE (o EDIT), girá cualquier perilla.** La tecla no hace falta
+  sostenerla (en la 0.0.7 y la 0.0.8 sí, y con dos manos no se podía). A la derecha avanza, a la izquierda vuelve (y
+  queda prendido). La pantalla dice cuál quedó (por ejemplo `T1: SWITCH 3A 1B`); al prenderlo te recuerda
+  `TURN A KNOB: THE RATIO`. Al soltar SAVE o EDIT las perillas vuelven a lo de siempre. Al volver a prenderlo usa la
+  última:
 
   | Perilla (desde 1A 1B) | Proporción | Suena |
   |---|---|---|
@@ -104,6 +107,10 @@ SONG. Mientras suena no se puede editar, y al terminar vuelve la música que ten
   memoria y se escribe cuando parás. La pantalla lo dice (`SAVED WHEN STOPPED`) y la tecla STORE titila hasta que se
   escribió. **Si apagás el equipo sin parar, eso se pierde.** Si guardás dos veces la misma parte antes de parar, solo
   queda la última (dice `UNSAVED ONE REPLACED`); el side B es lo que la parte tenía antes de que empezaras a tocar.
+- **Cambiar de side mientras suena, aunque acabes de guardar** (desde la 0.0.9; antes decía `STOP TO CHANGE SIDE`):
+  SAVE + la tecla SIDE pasa al side B en el próximo compás, y otra vez vuelve a lo que guardaste. Lo guardado espera
+  en la memoria y al parar se escriben los dos, quedando elegido el lado en el que estabas. También funciona con el
+  SWITCH A/B prendido.
 - **Empezar algo nuevo:** en SAVE › PROJECT, elegí un proyecto y una parte vacía y hacé LOAD: `NEW EMPTY PART A?`.
   Quedan tus sonidos, sin notas, y lo que guardes va ahí (ver `GUIA-ARRANGEMENT-Y-CORTES.md`).
 - **Antes de algo grande:** un backup desde el editor web guarda todos los proyectos en tu PC.

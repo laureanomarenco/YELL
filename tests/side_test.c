@@ -20,7 +20,7 @@ static void power_off(void)
     uint32_t i;
     memset(proj_slot, 0, sizeof proj_slot);
     live.cur = live.req = -1;
-    live.dirty = live.swap = live.alt = live.sb = 0;
+    live.dirty = live.swap = live.alt = live.sb = live.pend = 0;
     song_index_load();
     for (i = 0; i < 4u; i++)
         proj_fetch(i);
@@ -37,7 +37,7 @@ static void begin(void)
     }
     for (i = 0; i < G_COUNT; i++) song.g[i] = (int16_t)clamp(song.g[i], GP[i].min, GP[i].max);
     live.cur = live.req = -1;
-    live.dirty = live.swap = live.alt = live.sb = 0;
+    live.dirty = live.swap = live.alt = live.sb = live.pend = 0;
     trk_alt.len = trk_alt.on = trk_alt.has = 0;
     song_cur = 0;
     song_index_load();
@@ -109,15 +109,57 @@ static int section_tests(void)
     song.playing = 1;
     section_side(0);                                    /* 20 .. */
     tempo(40); section_store(0);                        /* .. and 40 over it: side B is 20 */
+    section_side(0);                                    /* (YELL 0.0.9: was STOP TO CHANGE SIDE) to side B now */
+    ok = str_eq(ui.msg, "A: SIDE B") && slot_v(0) == 40 && (live.sb & 1u) && (live.pend & 1u);
+    ok &= sec_import(&proj_scratch, 0) && proj_scratch.t[0].p[P_LEVEL] == 20;   /* (what plays: 20, from the flash) */
+    er = erases;
+    song_poll();
+    ok &= erases == er;                                 /* (playing: nothing written) */
+    section_side(0);                                    /* back to the 40, and to B again */
+    ok &= str_eq(ui.msg, "A: SIDE A") && !(live.sb & 1u) && !(live.pend & 1u);
+    ok &= sec_import(&proj_scratch, 0) && proj_scratch.t[0].p[P_LEVEL] == 40;
     section_side(0);
-    ok = str_eq(ui.msg, "STOP TO CHANGE SIDE") && slot_v(0) == 40;
+    song.playing = 0; transport_req = 0; live.req = -1;
+    song_poll();
+    ok &= !live.pend && slot_v(0) == 20 && (live.sb & 1u) && (live.alt & 1u);
+    power_off();
+    ok &= slot_v(0) == 20 && (live.sb & 1u) && (live.alt & 1u);
+    section_side(0);
+    ok &= slot_v(0) == 40 && !(live.sb & 1u);
+    section_side(0);
+    ok &= slot_v(0) == 20;
+    bad += check("  changed and stored over while playing: side B is the one it was on; (0.0.9) SIDE to it while playing", ok);
+    begin();                                            /* (0.0.9) stored while playing, SIDE at once (no change before) */
+    tempo(10); section_store(0); song_poll();
+    tempo(20); section_store(0); song_poll();
+    song.playing = 1;
+    tempo(30); section_store(0);
+    section_side(0);
+    ok = (live.sb & 1u) && sec_import(&proj_scratch, 0) && proj_scratch.t[0].p[P_LEVEL] == 20 && slot_v(0) == 30;
     song.playing = 0; transport_req = 0; live.req = -1;
     song_poll();
     power_off();
-    ok &= slot_v(0) == 40;
+    ok &= slot_v(0) == 20 && (live.sb & 1u);
     section_side(0);
-    ok &= slot_v(0) == 20;
-    bad += check("  changed and stored over while playing: side B is the one it was on", ok);
+    ok &= slot_v(0) == 30 && !(live.sb & 1u);
+    for (n = 0; n < 40u; n++) {                         /* a power cut writing both: the side it was on still there */
+        int v;
+        begin();
+        tempo(10); section_store(0); song_poll();
+        tempo(20); section_store(0); song_poll();
+        song.playing = 1;
+        tempo(30); section_store(0);
+        section_side(0);
+        song.playing = 0; transport_req = 0; live.req = -1;
+        fail_after = (int)n; song_poll(); fail_after = -1;
+        power_off();
+        v = slot_v(0);
+        ok &= v == 20;
+    }
+    bad += check("  (0.0.9) stored while playing, SIDE: plays its side B, both in flash once stopped; a power cut: B kept", ok);
+    begin();                                            /* (20 on side A, 10 its side B) */
+    tempo(10); section_store(0); song_poll();
+    tempo(20); section_store(0); song_poll();
     chain.running = 1;
     section_side(0);
     chain.running = 0;

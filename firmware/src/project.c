@@ -1638,6 +1638,9 @@ static int sec_same(uint32_t obj, const project_store_t *st)
     return 1;
 }
 #endif
+#if FELUCCA_FLASH
+static void proj_fetch(uint32_t slot);                  /* (YELL 0.0.9: below) */
+#endif
 /* what RAM has of section s and the flash does not: a store made while playing, a side changed. 0 done (or no flash).
  * Uses proj_scratch */
 static int sec_flush(uint32_t s)
@@ -1649,6 +1652,16 @@ static int sec_flush(uint32_t s)
     int rc = 0;
     if (!flash_ok || !((live.dirty | live.swap) & b))
         return 0;
+    if (live.pend & b) {                                /* (YELL 0.0.9) on side B, the new A in RAM: both now */
+        rc = st_pend_save(obj, (live.swap & b) != 0u, q, sizeof *q, &proj_scratch);
+        if (rc < 0)
+            return 1;
+        live.pend &= (uint8_t)~b;
+        live.dirty &= (uint8_t)~b;
+        live.swap &= (uint8_t)~b;
+        proj_fetch(s & 3u);                             /* (the part: the side it is on, as the flash has it now) */
+        return 0;
+    }
     if (!(live.swap & b))
         rc = sec_same(obj, q) ? 0 : st_save(obj, q, sizeof *q);
     else if (!(live.dirty & b))
@@ -1664,6 +1677,25 @@ static int sec_flush(uint32_t s)
     return 0;
 }
 
+/* (YELL 0.0.9) section s into p as it plays: on its side B with the A waiting (live.pend), B from the flash (a read: the
+ * sound goes on); else what RAM holds. 1 done. Uses proj_wire */
+static int sec_import(project_t *p, uint32_t s)
+{
+#if FELUCCA_FLASH
+    if (flash_ok && ((live.pend >> (s & 3u)) & 1u)) {
+        uint32_t obj = proj_obj(s);
+        int n;
+        proj_wire_gen++;
+        n = (live.swap >> (s & 3u)) & 1u ? st_load_other(obj, &proj_wire, sizeof proj_wire)
+                                        : st_load(obj, &proj_wire, sizeof proj_wire);
+        if (n <= 0 || !proj_import(p, &proj_wire, (uint32_t)n))
+            return 0;
+        proj_bound(p);
+        return 1;
+    }
+#endif
+    return proj_import(p, &proj_slot[s & 3u], sizeof(project_store_t));
+}
 #if FELUCCA_FLASH
 /* slot from flash into RAM (format 7, or format 6 / 5 / 4 / 3 / 2 / 1 converted) */
 static void proj_fetch(uint32_t slot)
@@ -2394,7 +2426,7 @@ static void project_load(uint32_t slot)
 #if FELUCCA_FLASH
     if (flash_ok && !proj_import(&proj_scratch, &proj_slot[slot & 3u], sizeof(project_store_t))) proj_fetch(slot);
 #endif
-    if (!proj_import(&proj_scratch, &proj_slot[slot & 3u], sizeof(project_store_t))) { ui_message("EMPTY SLOT"); return; }
+    if (!sec_import(&proj_scratch, slot)) { ui_message("EMPTY SLOT"); return; }   /* (YELL 0.0.9: the side it is on) */
     proj_bound(&proj_scratch);                          /* a retained RAM slot of an older format: as from flash */
     if (!project_restore_runtime(&proj_scratch)) {
         proj_cur = (uint8_t)(slot & 3u);
