@@ -608,6 +608,9 @@ recipes: [
 
 // ------------------------------------------------------------------------------------------- what's new: (YELL) YELL's versions, then JIANT FM's (README's changelog, digested)
 news: [
+  {v: "YELL 0.0.11", items: [
+    ["SAVE › PROJECT: SECT se pone en la parte en la que estás (antes quedaba en A, y estando en la B el SAVE la escribía en la A). Girarla a mano vale hasta que cambies de parte.", "SAVE › PROJECT: SECT follows the part you are on (it stayed on A, so on part B a SAVE wrote it into A). Turning it by hand holds until the part changes."],
+    ["El aviso dice OVERWRITE PART A? (decía PROJECT, y era la parte).", "The dialog says OVERWRITE PART A? (it said PROJECT, and it was the part)."]]},
   {v: "YELL 0.0.10", items: [
     ["Stems del Studio / emulador: toman TRACKS 4 / 6 y LOAD de tu backup (antes salían 4 stems aunque usaras 6 pistas) y se pueden pedir las 8 canciones.", "Studio / emulator stems: they take TRACKS 4 / 6 and LOAD from your backup (before, 4 stems even with 6 tracks) and all 8 songs can be rendered."],
     ["USB STEMS (8 canales): el DLY2 va en FX L/R (no estaba en ningún canal).", "USB STEMS (8 channels): DLY2 is in FX L/R (it was in no channel)."]]},
