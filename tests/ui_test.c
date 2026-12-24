@@ -8208,6 +8208,54 @@ static int test_project_page(void)
     return bad;
 }
 
+/* (YELL) SAVE > PROJECT's SECT follows the part playing: on part B, SAVE wrote it into A (SECT stayed on A; the owner,
+ * 0.0.10). A turn of its knob holds until the part changes; the dialog says PART */
+static int sect_note(uint32_t s)                    /* part s's T1 step 1 note, as RAM holds it (-1: empty) */
+{
+    if (!proj_import(&proj_scratch, &proj_slot[s & 3u], sizeof(project_store_t)))
+        return -1;
+    return proj_scratch.t[0].step[0].note[0];
+}
+static int test_sect_follows(void)
+{
+    int bad = 0, ok;
+    uint32_t k;
+    ui_power_on();
+    if (song_cur) (void)song_select(0);
+    sl_steps(60); project_save(0);                      /* A: 60, B: 70 */
+    sl_steps(70); project_save(1);
+    song.g[G_SLOT] = 1;
+    (void)section_jump(0); song_poll(); frame();
+    ok = live.cur == 0 && song.g[G_SLOT] == 1;
+    (void)section_jump(1); song_poll(); frame();       /* stopped: B is the music now (song_poll: the main loop) */
+    ok &= live.cur == 1 && song.g[G_SLOT] == 2;
+    bad += check("SECT: on part B, SAVE > PROJECT's SECT is B (it stayed on A)", ok);
+    sl_steps(90);                                       /* B changed, saved from SAVE > PROJECT */
+    go_home(); frame(); press(B_SAVE); frame();
+    nav_put(SEC_SAVE, "PROJECTS"); frame();
+    turn(EN_SELECT, -2); frame();
+    ok = save_level() == SV_PROJ && cur_page()->graph == GR_SLOTS && song.g[G_SLOT] == 2;
+    turn(EN_K4, 1); press(B_OCTUP); frame();
+    ok &= ui.confirm == CF_OVR_PROJ;
+    {
+        char a[24], b[24];
+        confirm_text(a, b);
+        ok &= str_eq(a, "OVERWRITE PART B?");
+    }
+    press(B_OCTUP); frame();
+    for (k = 0; k < 8u && name_on(); k++) { press(B_OCTUP); frame(); }
+    song_poll();
+    ok &= sect_note(1) == 90 && sect_note(0) == 60 && live.cur == 1;
+    bad += check("  SAVE: into B (OVERWRITE PART B?), A as it was", ok);
+    turn(EN_K1, 1); frame();                            /* SECT by hand: C, kept while the part stays */
+    song_poll(); frame();
+    ok = song.g[G_SLOT] == 3;
+    (void)section_jump(0); song_poll(); frame();
+    ok &= live.cur == 0 && song.g[G_SLOT] == 1;
+    bad += check("  a turn of SECT holds; another part: SECT on it", ok);
+    return bad;
+}
+
 /* 1.1.5: the REC layer (ui_layer.c). REC held past HOLD on any page opens it (up to 1.1.4 REC held on SEQ asked "CLEAR Tn
  * SEQUENCE?", Discussion #91: gone, and its "HOLD: CLEAR" hint and the footer's REC + trash with it); a tap still
  * arms / disarms. F3 CLEAR (no dialog), G3 CLICK, A3 COUNT-IN, B3 CLICK LEVEL (each the next
@@ -12559,6 +12607,7 @@ int main(void)
     bad += test_rec_layer();
     bad += test_song_layer();
     bad += test_project_page();
+    bad += test_sect_follows();
     bad += test_lofi_rtrg();
     bad += test_key_latch();
     bad += test_load_budget();

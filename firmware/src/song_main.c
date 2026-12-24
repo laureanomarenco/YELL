@@ -720,7 +720,15 @@ static int song_open(uint32_t n) { return song_switch(n, 0); }     /* (SAVE > PR
 static void song_poll(void)
 {
     uint32_t k;
+    static int8_t sect_of = -1;                       /* (YELL) the part SECT last followed */
     side_switch_poll();                               /* (YELL 0.0.3) */
+    if (live.cur != sect_of) {                        /* (YELL) SAVE > PROJECT's SECT on the part playing (it stayed on
+                                                       * A: SAVE wrote the part B into A); a turn of its knob holds until the
+                                                       * part changes again */
+        sect_of = live.cur;
+        if (live.cur >= 0)
+            song.g[G_SLOT] = (int16_t)(live.cur + 1);
+    }
     if (chain.applied) {
         chain.applied = 0;
         for (k = 0; k < NTRK; k++)
