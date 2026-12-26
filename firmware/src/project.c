@@ -1725,6 +1725,9 @@ static void project_capture(project_t *p)
     for (i = 0; i < G_COUNT; i++)
         p->g[i] = song.g[i];
     p->g[G_DJF] = motion_djf_value();                   /* (0.9.1) the knob's, not what its automation set */
+    p->g[G_SLOT] = 1;                                   /* (YELL) SECT follows the part (song_poll): not the music, never read
+                                                         * back (project_load); kept still so that the same music is the same
+                                                         * bytes (section_store, st_pend_save) */
     p->sel = song.sel;
     p->parts = NPART;
     p->phys = PROJ_PHYS;
