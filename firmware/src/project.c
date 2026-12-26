@@ -2623,6 +2623,8 @@ static void settings_save(void)
 #define AS_IDLE_MS 10000u
 #define AS_GAP_MS 60000u
 #define AS_RETRY_MS 30000u
+#define AS_PART 16                               /* (YELL) the autosave's G_SLOT: 16 + the part it was on (1..4; 16 none). An
+                                                  * autosave before it holds 1..4 there (the knob): no part known */
 static struct {
     uint32_t saved, seen;                        /* the signature written last (or loaded at power-on), seen last */
     uint32_t t, last, poll;                      /* fm1_ms: seen changed / busy, the last write, the last check */
@@ -2732,6 +2734,7 @@ static void autosave_poll(void)
     as.last = fm1_ms;
     as.wrote = 1;
     project_capture(&proj_scratch);
+    proj_scratch.g[G_SLOT] = (int16_t)(AS_PART + (live.cur >= 0 ? live.cur + 1 : 0));   /* (YELL) the part it is on */
     proj_wire_gen++;
     as.err = !proj_pack(&proj_wire, &proj_scratch) || st_save(OBJ_AUTOSAVE, &proj_wire, sizeof proj_wire) != 0;
     if (!as.err) {
@@ -2753,10 +2756,21 @@ static int autosave_boot(int allowed)
         proj_wire_gen++;
         n = st_load(OBJ_AUTOSAVE, &proj_wire, sizeof proj_wire);
         if (n > 0 && proj_import(&proj_scratch, &proj_wire, n)) {
+            int part = proj_scratch.g[G_SLOT] - AS_PART - 1;
             proj_bound(&proj_scratch);
             if (!project_restore_runtime(&proj_scratch)) {
                 ui_message("RESTORED");
                 rc = 1;
+                if (part >= 0 && part < 4 && proj_import(&proj_scratch, &proj_slot[part], sizeof(project_store_t))) {
+                    int16_t bpm = (int16_t)clamp(proj_scratch.g[G_BPM], GP[G_BPM].min, GP[G_BPM].max);   /* (YELL) the tempo */
+                    song.g[G_SLOT] = (int16_t)(part + 1);   /* of the part it was on, as stored (the autosave's can be older or */
+                    if (bpm != song.g[G_BPM]) {             /* newer: a STORE would keep the wrong one) */
+                        char b[16] = "BPM OF PART A";
+                        b[12] = (char)('A' + part);
+                        song.g[G_BPM] = bpm;
+                        str_cpy(ui.msg2, b, sizeof ui.msg2);
+                    }
+                }
             }
         }
     }

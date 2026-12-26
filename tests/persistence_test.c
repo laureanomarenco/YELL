@@ -421,6 +421,37 @@ static int autosave_test(void)
                (unsigned)(as_erases / 2u));
         bad += check("autosave wear, worst case: at most one write a minute (480 in 8 h)", as_erases <= 8u * 60u + 1u);
     }
+    {   /* (YELL) power-on: the tempo of the part it was on, as stored (the owner: the autosave's tempo could be another) */
+        as_power_on();
+        live.cur = -1;
+        autosave_boot(1);
+        as_edit(9);
+        song.g[G_BPM] = 120;
+        ok = project_save(1) == 0 && live.cur == 1;     /* part B stored at 120 */
+        song.g[G_BPM] = 97;                             /* then the tempo changed, not stored; the autosave has it */
+        as_run(70000u);
+        memcpy(st, trk[0].step, sizeof st);
+        as_power_on();
+        live.cur = -1;
+        song.g[G_SLOT] = 1;
+        ok &= autosave_boot(1) == 1 && !memcmp(st, trk[0].step, sizeof st) && song.g[G_BPM] == 120 && song.g[G_SLOT] == 2 &&
+              str_eq(ui.msg, "RESTORED") && str_eq(ui.msg2, "BPM OF PART B") && live.cur == -1;
+        bad += check("autosave: power-on: the music restored, the tempo of the part it was on as stored (BPM OF PART B)", ok);
+        live.cur = -1;                                  /* on no part (a project switched to): the autosave's tempo */
+        song.g[G_BPM] = 101;
+        as_edit(10);
+        as_run(70000u);
+        as_power_on();
+        ok = autosave_boot(1) == 1 && song.g[G_BPM] == 101 && !ui.msg2[0];
+        bad += check("autosave: on no part: its own tempo", ok);
+        song.g[G_BPM] = 120;                            /* the same tempo as part B: no message */
+        live.cur = 1;
+        as_edit(11);
+        as_run(70000u);
+        as_power_on();
+        ok = autosave_boot(1) == 1 && song.g[G_BPM] == 120 && song.g[G_SLOT] == 2 && !ui.msg2[0];
+        bad += check("autosave: the part's tempo already: RESTORED alone", ok);
+    }
     return bad;
 }
 
