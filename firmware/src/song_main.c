@@ -93,6 +93,10 @@ static int song_stage(uint32_t s, uint32_t row)
     alt_copy(&sec_stage.alt, &p->alt);                /* (YELL) its tracks' other takes */
     sec_stage.row = (uint8_t)row;
     sec_stage.section = (uint8_t)(s & 3u);
+    sec_stage.bpm = (int16_t)(live.cur < 0 ? clamp(p->g[G_BPM], GP[G_BPM].min, GP[G_BPM].max) : 0);   /* (YELL) the first part
+                                                         * after power-on or another project: its own tempo (the
+                                                         * owner: it played on at 120, and a STORE kept 120); after it,
+                                                         * the song's tempo as ever */
     RING_PUBLISH();
     sec_stage.ready = 1;
     return 0;

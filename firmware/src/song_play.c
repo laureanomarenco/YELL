@@ -41,6 +41,8 @@ static void sec_apply(void)
     memset(motion_active, 0, sizeof motion_active);
     memset(motion_locked, 0, sizeof motion_locked);
     motion_base_valid = 0;
+    if (sec_stage.bpm)                                /* (YELL) the first part in: its tempo (song_stage) */
+        song.g[G_BPM] = sec_stage.bpm;
     live.cur = (int8_t)sec_stage.section;
     live.sw_bar = 0;                                  /* (YELL 0.0.3) */
     live.sw_gen++;                                    /* (YELL 0.0.6) */

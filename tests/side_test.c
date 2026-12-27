@@ -325,9 +325,36 @@ static int key_tests(void)
 }
 
 #ifndef SIDE_SWITCH_TEST                                /* (YELL 0.0.3: tests/side_switch_test.c, its own) */
+/* (YELL) the first part in after power-on (or another project), while playing: its own tempo, not the one playing
+ * (the owner: power-on at 120, a part played in at 120 and a STORE kept it); the parts after it: the song's tempo */
+static int first_tempo_tests(void)
+{
+    int bad = 0, ok;
+    begin();
+    song.g[G_BPM] = 90;  section_store(0); song_poll();
+    song.g[G_BPM] = 100; section_store(1); song_poll();
+    power_off();
+    song.g[G_BPM] = 120;                                /* (power-on: INIT SYSTEM's tempo) */
+    song.playing = 1;
+    ok = live.cur == -1 && section_jump(1) == 0 && sec_stage.ready && song.g[G_BPM] == 120;   /* (on the next bar) */
+    sec_apply();
+    ok &= song.g[G_BPM] == 100 && live.cur == 1;
+    bad += check("first tempo: after power-on, part B played in while playing brings its tempo (100, not 120)", ok);
+    song.g[G_BPM] = 130;                                /* (the tempo turned) */
+    ok = section_jump(0) == 0;
+    sec_apply();
+    ok &= song.g[G_BPM] == 130 && live.cur == 0;
+    bad += check("  the next part (A, stored at 90): the tempo playing kept (130)", ok);
+    song.playing = 0; transport_req = 0; live.req = -1;
+    power_off();
+    song.g[G_BPM] = 120;
+    ok = section_jump(1) == 0 && song.g[G_BPM] == 100 && live.cur == 1;
+    bad += check("  stopped (as ever: the part loaded whole): its tempo", ok);
+    return bad;
+}
 int main(void)
 {
-    int bad = section_tests() + track_tests() + key_tests();
+    int bad = section_tests() + track_tests() + key_tests() + first_tempo_tests();
     printf(bad ? "sides: %d FAILED\n" : "sides: all ok\n", bad);
     return bad != 0;
 }

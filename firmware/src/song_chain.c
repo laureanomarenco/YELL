@@ -100,6 +100,7 @@ static struct {
     volatile uint8_t ready;           /* main: staged; ISR: taken (0) */
     trk_alt_t alt;                    /* .. (YELL) its tracks' other takes */
     uint8_t row, section;             /* the song row it is for (SEC_LIVE: a live jump), the section (0..3) */
+    int16_t bpm;                      /* (YELL) its tempo, to set as it goes in; 0: the tempo playing kept */
 } sec_stage __attribute__((section(".lowbuf")));   /* (0.6.78: app.ld LOWBUF) */
 static struct {
     chain_config_t config;
