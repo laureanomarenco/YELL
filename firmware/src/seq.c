@@ -77,7 +77,8 @@ static int mo_plays(const track_t *t, uint32_t note)   /* trk_note_on would soun
 }
 /* a note the FM-1 plays (not a key's): sounded, and with ALL sent as it sounds: the punch-ins' OCT- / OCT+ and RANDOM
  * on it (pfx.c pfx_pit, pfx_rpit: drawn by trk_note_on) */
-static void seq_note_on(track_t *t, uint32_t note, uint32_t vel)
+/* (YELL) the note as it sounds (and MIDI OUT ALL sends it): the arp's own, the punch-in lane's, FUGUE's */
+static void out_note_on(track_t *t, uint32_t note, uint32_t vel)
 {
     uint32_t i = trk_index(t) % NTRK, send = mo_lvl == MO_ALL && note < 128u && mo_plays(t, note) && !pfx_holds(t);
     trk_note_on(t, note, vel);
@@ -89,7 +90,7 @@ static void seq_note_on(track_t *t, uint32_t note, uint32_t vel)
         mo_send(0x90u | trk_midi_ch(i), x, vel ? vel : 1u);
     }
 }
-static void seq_note_off(track_t *t, uint32_t note)
+static void out_note_off(track_t *t, uint32_t note)
 {
     uint32_t i = trk_index(t) % NTRK;
     if (note < 128u && mo_out[i][note]) {
@@ -97,6 +98,27 @@ static void seq_note_off(track_t *t, uint32_t note)
         mo_out[i][note] = 0;
     }
     trk_note_off(t, note);
+}
+/* (YELL) ARP 2's HOLD SEQ (ARP on, not TRNS, not a kit): the steps' notes do not sound, the arp plays them (arp_step
+ * takes the track's seq_notes as held keys); recording writes the keys, not the arp's notes. A step's first note with
+ * no key held starts the arpeggio again, as a first key does */
+static int arp_seq(const track_t *t);
+static void seq_note_on(track_t *t, uint32_t note, uint32_t vel)
+{
+    if (arp_seq(t)) {
+        if (!t->seq_n && !t->nheld) {
+            t->arp_pos = 0xFFFFFFF;
+            t->arp_idx = 0xFFFFFFFFu;
+            t->arp_rs = 0;
+        }
+        return;
+    }
+    out_note_on(t, note, vel);
+}
+static void seq_note_off(track_t *t, uint32_t note)
+{
+    if (!arp_seq(t))
+        out_note_off(t, note);
 }
 static __attribute__((noinline)) void mo_flush_of(uint32_t mask)   /* the notes sent on, of these tracks: off */
 {
@@ -346,7 +368,7 @@ static uint32_t chord_gap(const track_t *t) { return (uint32_t)clamp(t->p[P_CSTR
 static void arp_add(track_t *t, uint32_t note)
 {
     uint32_t i;
-    if (t->p[P_AHOLD] && t->arp_phys == 0u)
+    if (t->p[P_AHOLD] == AH_ON && t->arp_phys == 0u)
         t->nheld = 0;                               /* new chord replaces the latched one */
     t->arp_phys++;                                  /* every key-down: arp_remove counts every key-up */
     for (i = 0; i < t->nheld; i++)
@@ -366,7 +388,7 @@ static void arp_remove(track_t *t, uint32_t note)
     uint32_t i, k = 0;
     if (t->arp_phys)
         t->arp_phys--;
-    if (t->p[P_AHOLD])
+    if (t->p[P_AHOLD] == AH_ON)
         return;
     for (i = 0; i < t->nheld; i++)
         if (t->held[i] != note)
@@ -377,6 +399,7 @@ static void arp_remove(track_t *t, uint32_t note)
 static void rec_note(track_t *t, uint32_t note, uint32_t vel);
 static void rec_release(track_t *t, uint32_t note);
 static int rec_on(const track_t *t) { return ((song.rec >> trk_index(t)) & 1u) && song.playing && !chain.running; }
+static int arp_rec(const track_t *t) { return rec_on(t) && !arp_seq(t); }   /* (YELL) the arp's notes recorded: not SEQ */
 static int pfx_rec_ok(void) { return song.rec && song.playing && !chain.running; }   /* (pfx.c: the punch-in lane) */
 
 #include "motion.c"
@@ -406,7 +429,7 @@ static __attribute__((noinline)) void arp_chord_off(track_t *t, int rec)   /* th
         if (t->arp_ch[i]) {
             if (rec)
                 rec_release(t, t->arp_ch[i]);
-            seq_note_off(t, t->arp_ch[i]);
+            out_note_off(t, t->arp_ch[i]);
             t->arp_ch[i] = 0;
         }
 }
@@ -424,9 +447,9 @@ static __attribute__((noinline)) void arp_chord(track_t *t, const uint32_t *list
             t->arp_note = (uint8_t)nt;
         else
             t->arp_ch[i - 1u] = (uint8_t)nt;
-        if (rec_on(t))
+        if (arp_rec(t))
             rec_note(t, nt, 100);
-        seq_note_on(t, nt, 100);
+        out_note_on(t, nt, 100);
     }
 }
 
@@ -434,16 +457,16 @@ static void arp_silence(track_t *t)              /* the sounding arp note(s) end
 {
     if (t->arp_ch[0] | t->arp_ch[1] | t->arp_ch[2])
         arp_chord_off(t, 0);
-    seq_note_off(t, t->arp_note);
+    out_note_off(t, t->arp_note);
     t->arp_note = 0;
 }
 
 static void arp_off(track_t *t)                  /* the sounding arp note(s) end (a recorded one too) */
 {
     if (t->arp_ch[0] | t->arp_ch[1] | t->arp_ch[2])
-        arp_chord_off(t, rec_on(t));
-    seq_note_off(t, t->arp_note);
-    if (rec_on(t))
+        arp_chord_off(t, arp_rec(t));
+    out_note_off(t, t->arp_note);
+    if (arp_rec(t))
         rec_release(t, t->arp_note);
     t->arp_note = 0;
 }
@@ -525,6 +548,7 @@ static int click_wanted(void)                  /* CLICK REC: while a track is ar
 static void arp_step(track_t *t, uint32_t n, uint32_t gate_n)
 {
     uint32_t period, cnt, list[64], len = 0, i, j, o, rhy = ARP_RHY(t), par;
+    uint32_t sq = arp_seq(t) ? t->seq_n : 0u, nall = t->nheld + sq;   /* (YELL) HOLD SEQ: the steps' notes too */
     int32_t sw;
     if (t->arp_note) {
         if (t->arp_off <= gate_n)
@@ -532,8 +556,8 @@ static void arp_step(track_t *t, uint32_t n, uint32_t gate_n)
         else
             t->arp_off -= gate_n;
     }
-    if (!t->p[P_AMODE] || !t->nheld || t->p[P_AMODE] == AM_TRNS) {   /* (TRNS: no arpeggio) */
-        if ((!t->nheld || t->p[P_AMODE] == AM_TRNS) && t->arp_note)
+    if (!t->p[P_AMODE] || !nall || t->p[P_AMODE] == AM_TRNS) {   /* (TRNS: no arpeggio) */
+        if ((!nall || t->p[P_AMODE] == AM_TRNS) && t->arp_note)
             arp_off(t);
         return;
     }
@@ -553,6 +577,12 @@ static void arp_step(track_t *t, uint32_t n, uint32_t gate_n)
     for (i = 0; i < t->nheld; i++)
         list[i] = t->held[i];
     cnt = t->nheld;
+    for (i = 0; i < sq && i < sizeof t->seq_notes; i++) {   /* (YELL) HOLD SEQ: the step's, once each */
+        for (j = 0; j < cnt && list[j] != t->seq_notes[i]; j++)
+            ;
+        if (j == cnt)
+            list[cnt++] = t->seq_notes[i];
+    }
     if (!ARP_ORD(t))                                /* (YELL 0.0.2: bit 0 of RHYTHM) */
         for (i = 1; i < cnt; i++)
             for (j = i; j > 0 && list[j - 1] > list[j]; j--) {
@@ -563,7 +593,10 @@ static void arp_step(track_t *t, uint32_t n, uint32_t gate_n)
     for (o = 0; o < (uint32_t)t->p[P_AOCT]; o++)
         for (i = 0; i < cnt && len < 64u; i++)
             list[len++] = clamp((int32_t)list[i] + 12 * (int32_t)o, 0, 127);
-    if (t->p[P_AMODE] == AM_REPEAT) { list[0] = t->held[t->nheld - 1u]; len = 1; } /* REPEAT: last played note, no octave traversal */
+    if (t->p[P_AMODE] == AM_REPEAT) {                /* REPEAT: last played note, no octave traversal (SEQ: the step's last) */
+        list[0] = t->nheld ? t->held[t->nheld - 1u] : t->seq_notes[(sq - 1u) % sizeof t->seq_notes];
+        len = 1;
+    }
     t->arp_idx++;
     j = t->p[P_AMODE] == AM_CHORD ? 0u : arp_pick(t, list, len);
     if (t->arp_note)
@@ -575,9 +608,9 @@ static void arp_step(track_t *t, uint32_t n, uint32_t gate_n)
             return;
         }
         t->arp_note = (uint8_t)list[j];
-        if (rec_on(t))
-            rec_note(t, t->arp_note, 100);           /* recording: what the arp plays */
-        seq_note_on(t, t->arp_note, 100);
+        if (arp_rec(t))
+            rec_note(t, t->arp_note, 100);           /* recording: what the arp plays (not SEQ: the keys) */
+        out_note_on(t, t->arp_note, 100);
     }
 }
 
@@ -821,7 +854,8 @@ static void input_on(track_t *t, uint32_t note, uint32_t vel)
         t->trn = (int8_t)clamp((int32_t)note - 60, -36, 36);
         return;
     }
-    if (rec_on(t) && !t->p[P_AMODE] && !in_norec)  /* (ARP on: arp_tick records its notes; 0.6.84: a key's chord was
+    if (rec_on(t) && (!t->p[P_AMODE] || arp_seq(t)) && !in_norec)  /* (ARP on: arp_tick records its notes, HOLD SEQ the
+                                                     * keys: YELL; 0.6.84: a key's chord was
                                                      * recorded whole when the key went down) */
         rec_note(t, note, vel);
     if (t->p[P_AMODE])
@@ -1020,7 +1054,7 @@ static uint32_t perf_key(uint32_t k)
 /* (0.6.14) LATCH: ARP OFF and ARP 2's HOLD ON, the keys' notes keep sounding when let go; the first key of the next
  * chord (no key down) lets the latched ones go. In the arp's note list (held / nheld / arp_phys, unused with ARP OFF);
  * HOLD turned off lets them go (events_block) */
-static int key_latch(const track_t *t) { return t->p[P_AHOLD] && !t->p[P_AMODE]; }
+static int key_latch(const track_t *t) { return t->p[P_AHOLD] == AH_ON && !t->p[P_AMODE]; }
 static void latch_release(track_t *t)
 {
     uint32_t i;
@@ -1382,6 +1416,10 @@ static int trk_kit(const track_t *t)
 {
     const engine_t *e = ENGINES[eng_idx(t->eng_req)];
     return e->oneshot || (e->keys && e->keys(t, 0) >= 0);
+}
+static int arp_seq(const track_t *t)            /* (YELL) ARP 2 HOLD SEQ: the arp plays the steps' notes */
+{
+    return t->p[P_AHOLD] == AH_SEQ && t->p[P_AMODE] && t->p[P_AMODE] != AM_TRNS && !trk_kit(t);
 }
 /* (0.6.88) TIMING early: how much before its place the step after the playing one starts (its ST_MICRO < 0), so the
  * playing one ends that much sooner (seq_tick); 0 when the next step is not known yet (a JUMP or REV coming, RANDOM
@@ -2511,14 +2549,20 @@ static void events_block(uint32_t n)
         }
         engine_block(t);                              /* engine switch: fade, then switch (voice.c) */
         /* ARP turned off, or HOLD released with no key down: drop the latched chord */
-        if ((t->armp && !t->p[P_AMODE]) || (t->aholdp && !t->p[P_AHOLD] && !t->arp_phys)) {
-            if (!t->armp && t->aholdp && !t->p[P_AHOLD])
+        if ((t->armp && !t->p[P_AMODE]) || (t->aholdp == AH_ON && t->p[P_AHOLD] != AH_ON && !t->arp_phys)) {
+            if (!t->armp && t->aholdp == AH_ON && t->p[P_AHOLD] != AH_ON)
                 latch_release(t);                       /* (0.6.14) LATCH off: its notes go */
             t->nheld = 0;
             if (!t->p[P_AMODE])
                 t->arp_phys = 0;
             if (t->arp_note)
                 arp_silence(t);
+        }
+        if ((t->aholdp == AH_SEQ && t->armp && t->armp != AM_TRNS) !=
+            (t->p[P_AHOLD] == AH_SEQ && t->p[P_AMODE] && t->p[P_AMODE] != AM_TRNS)) {   /* (YELL) HOLD SEQ in or out: */
+            panic_req |= (uint8_t)(1u << i);            /* the steps' notes sounded the other way: all of them end */
+            t->seq_n = t->sp_pm = 0;                    /* (next block), the steps' from the next step */
+            t->ss_n = t->ss_i = 0;
         }
         t->armp = t->p[P_AMODE];
         t->aholdp = t->p[P_AHOLD];

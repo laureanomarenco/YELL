@@ -39,6 +39,7 @@ static const uint16_t DTIME_MS[NELEM(N_DTIME) - DT_FREE] = {5, 6, 7, 8, 9, 10, 1
 static const char *const N_SCALE[] = {"CHR", "MAJ", "MIN", "DOR", "MIX", "PEN", "MPEN", "HARM",
                                     "PHRY", "LYD", "LOC", "MEL", "BLUES", "WHOLE", "DIMHW", "DIMWH"};
 static const char *const N_ONOFF[] = {"OFF", "ON"};
+static const char *const N_HOLD[] = {"OFF", "ON", "SEQ"};   /* (YELL) ARP 2 HOLD (core.h AH_*) */
 static const char *const N_DLYTYPE[] = {"ANALOG", "DIGITAL", 0};   /* (0.6.90) DLY 3 > TYPE */
 static const char *const N_PFXRES[] = {"1/8", "1/16", "1/32"};     /* (0.6.99) FX > PUNCH: the lane's step */
 /* seq.c kb_map; 1 = SNAP (stored projects: the former ON); 3 = SEQ: SNAP, and the sequencer's notes snap too as
@@ -106,7 +107,7 @@ static const param_desc_t TP[P_COUNT] = {
     [P_AGATE] = PD("GATE", F_PCT, 1, 127, 64),
     [P_ASWING] = PD("SWING", F_PCT, 0, 100, 0),
     [P_APROB] = PD("PROB", F_PCT, 0, 127, 127),
-    [P_AHOLD] = PE("HOLD", N_ONOFF, 0),
+    [P_AHOLD] = PE("HOLD", N_HOLD, 0),                  /* (YELL) SEQ: the arp plays the steps (seq.c arp_seq) */
     [P_AORDER] = PE("RHYTHM", N_ORDER, 0),           /* (YELL 0.0.2: was ORDER; the rhythm in bits 1..3, core.h) */
     [P_ROOT] = PD("ROOT", F_NOTE, 0, 11, 0),
     [P_SCALE] = PE("SCALE", N_SCALE, 0),

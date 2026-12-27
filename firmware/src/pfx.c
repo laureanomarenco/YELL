@@ -67,7 +67,7 @@ static void pfx_hush(track_t *t)
 {
     uint32_t i;
     for (i = 0; i < t->pfx_snn; i++)
-        seq_note_off(t, t->pfx_sn[i]);
+        out_note_off(t, t->pfx_sn[i]);
     t->pfx_snn = 0;
 }
 
@@ -98,19 +98,19 @@ static __attribute__((noinline)) void pfx_fire(track_t *t, int arp)
              : r < 215u ? FILL[4u + ((t->pfx_si + ((pfx_seed >> 16) & 1u)) % 6u)]   /* toms, mostly downwards */
              : FILL[10u + ((pfx_seed >> 16) % 6u)];
         t->pfx_si++;
-        seq_note_on(t, note, 60u + ((pfx_seed >> 8) & 63u) + (r & 1u ? 0u : 4u));
+        out_note_on(t, note, 60u + ((pfx_seed >> 8) & 63u) + (r & 1u ? 0u : 4u));
         t->pfx_sn[0] = (uint8_t)note;
         t->pfx_snn = 1;
     } else if (arp) {
         uint32_t k = t->pfx_si++ % (t->engine == ENGI_DRUM ? n : 3u * n);
         uint32_t note = t->pfx_ln[k % n] + 12u * (k / n);
         note = note > 127u ? 127u : note;
-        seq_note_on(t, note, t->pfx_lv[k % n]);
+        out_note_on(t, note, t->pfx_lv[k % n]);
         t->pfx_sn[0] = (uint8_t)note;
         t->pfx_snn = 1;
     } else {
         for (i = 0; i < n; i++) {
-            seq_note_on(t, t->pfx_ln[i], t->pfx_lv[i]);
+            out_note_on(t, t->pfx_ln[i], t->pfx_lv[i]);
             t->pfx_sn[i] = t->pfx_ln[i];
         }
         t->pfx_snn = (uint8_t)n;

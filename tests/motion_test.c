@@ -472,6 +472,107 @@ static int arp_rhythm(void)
     arp_fresh(t, AM_OFF, 1, CEG, 0);
     return bad;
 }
+/* (YELL) ARP 2 HOLD SEQ: the arp plays the steps' notes (they do not sound themselves); recording writes the keys */
+static uint32_t gated_set(const track_t *t, uint8_t *out)   /* the notes of t's voices with their gate on, once each */
+{
+    uint32_t k, n = 0, j;
+    for (k = 0; k < NVOICE; k++)
+        if (t->v[k].active && t->v[k].gate) {
+            for (j = 0; j < n && out[j] != t->v[k].note; j++)
+                ;
+            if (j == n && n < 16u)
+                out[n++] = (uint8_t)t->v[k].note;
+        }
+    return n;
+}
+static int arp_seq_test(void)
+{
+    int bad = 0, ok;
+    uint32_t b, i, n, seen = 0, wrong = 0;
+    uint8_t got[16], g[16];
+    track_t *t;
+    ui_power_on();
+    t = &trk[1];                                        /* T2: ANALOG */
+    ok = TP[P_AHOLD].max == AH_SEQ && str_eq(TP[P_AHOLD].names[AH_SEQ], "SEQ") && str_eq(TP[P_AHOLD].names[AH_ON], "ON");
+    bad += check("ARP SEQ: ARP 2 HOLD OFF ON SEQ (projects before: 0 / 1, as they were)", ok);
+    track_defaults_steps(t);
+    t->p[P_SLEN] = 4;                                   /* C E G on step 1, held over the bar (TIEs) */
+    t->step[0] = (step_t){{60, 64, 67}, 3, ST_NOTE, 0, 100};
+    for (i = 1; i < 4u; i++)
+        t->step[i] = (step_t){{0}, 0, ST_TIE, 0, 0};
+    t->p[P_AMODE] = AM_UP; t->p[P_AOCT] = 1; t->p[P_APROB] = 127; t->p[P_AHOLD] = AH_SEQ;
+    t->nheld = t->arp_phys = 0;
+    seq_start();
+    for (b = 0; b < 4000u && seen < 7u; b++) {
+        uint32_t was = t->arp_note;
+        seq_tick(t, CTL);
+        arp_step(t, CTL, CTL);
+        n = gated_set(t, g);
+        if (n > 1u || (n == 1u && g[0] != t->arp_note))
+            wrong++;
+        if (t->arp_note && t->arp_note != was)
+            got[seen++] = (uint8_t)t->arp_note;
+    }
+    ok = seen == 7u && !wrong && t->seq_n == 3u && !memcmp(got, (const uint8_t[]){60, 64, 67, 60, 60, 64, 67}, 7);
+    if (!ok)
+        printf("motion:   SEQ: %u notes (%u %u %u %u), %u blocks with another note sounding, seq_n %u\n", (unsigned)seen,
+               got[0], got[1], got[2], got[3], (unsigned)wrong, (unsigned)t->seq_n),
+        printf("motion:   .. %u %u %u (step %u)\n", got[4], got[5], got[6], (unsigned)t->seq_idx);
+    bad += check("ARP SEQ: the step's chord C E G arpeggiated UP, again from C when step 1 strikes it again (a key again):"
+                 " C E G C | C E G; only the arp's note sounds", ok);
+    t->p[P_AMODE] = AM_DN;                              /* live: another mode, the next notes follow it */
+    for (b = 0, seen = 0; b < 4000u && seen < 5u; b++) {
+        uint32_t was = t->arp_note;
+        seq_tick(t, CTL);
+        arp_step(t, CTL, CTL);
+        if (t->arp_note && t->arp_note != was)
+            got[seen++] = (uint8_t)t->arp_note;
+    }
+    for (i = 0, n = 0; i + 1u < seen; i++)
+        n += got[i + 1u] < got[i];                      /* (DOWN: each lower but where it wraps or starts again) */
+    ok = seen == 5u && n >= 2u && t->step[0].n == 3u && t->step[0].note[0] == 60;
+    bad += check("  the mode turned while it plays: DOWN at once; the steps as they were", ok);
+    seq_stop();
+    t->p[P_AHOLD] = AH_OFF;                             /* HOLD OFF: the steps sound, the arp has no keys */
+    arp_silence(t);
+    t->seq_n = 0;
+    trk_all_off(t);
+    seq_start();
+    for (b = 0; b < 200u; b++) {
+        seq_tick(t, CTL);
+        arp_step(t, CTL, CTL);
+    }
+    n = gated_set(t, g);
+    ok = n == 3u && !t->arp_note;
+    bad += check("  HOLD OFF: the chord sounds itself, no arp (as before)", ok);
+    seq_stop();
+    trk_all_off(t);
+    for (i = 0; i < NSTEP; i++)                         /* recording with SEQ: the key, not the arp's notes */
+        t->step[i] = (step_t){{0}, 0, ST_REST, 0, 0};
+    t->p[P_AHOLD] = AH_SEQ; t->p[P_AOCT] = 2; t->p[P_AMODE] = AM_UP;
+    t->seq_n = 0;
+    song.rec = 1u << 1;
+    seq_start();
+    for (b = 0; b < 20u; b++) { seq_tick(t, CTL); arp_step(t, CTL, CTL); }
+    input_on(t, 62, 100);
+    for (b = 0; b < 600u; b++) { seq_tick(t, CTL); arp_step(t, CTL, CTL); }
+    input_off(t, 62);
+    for (b = 0; b < 50u; b++) { seq_tick(t, CTL); arp_step(t, CTL, CTL); }
+    song.rec = 0;
+    seq_stop();
+    for (i = 0, n = 0, wrong = 0; i < 4u; i++)
+        for (b = 0; b < t->step[i].n; b++) {
+            if (t->step[i].time == ST_NOTE && t->step[i].note[b] == 62) n++;
+            else if (t->step[i].time == ST_NOTE) wrong++;
+        }
+    ok = n == 1u && !wrong;
+    if (!ok)
+        printf("motion:   SEQ rec: %u steps with the key, %u other notes\n", (unsigned)n, (unsigned)wrong);
+    bad += check("  recording with HOLD SEQ: the key held (D) once, none of the arp's (D, D') notes", ok);
+    t->p[P_AHOLD] = AH_OFF; t->p[P_AMODE] = AM_OFF;
+    trk_all_off(t);
+    return bad;
+}
 /* ------------------------------------------------ 1.1 parameter locks --- */
 /* the transport on to the next step of t (its seq_idx changes) */
 static void lock_next(track_t *t)
@@ -920,7 +1021,7 @@ static int seq_shift(void)
 int main(void)
 {
     int bad = motion_recording() + motion_capacity() + probability_playback() + compact_project() + fun7_89() + loads_and_song() + repeat_mode();
-    bad += arp_new_modes() + arp_rhythm() + seq_shift() + song_scenes();
+    bad += arp_new_modes() + arp_rhythm() + arp_seq_test() + seq_shift() + song_scenes();
     bad += lock_playback() + lock_edit() + lock_project() + lock_ui() + lock_undo() + auto_list();
     printf("%s\n", bad ? "MOTION TEST FAILED" : "motion/chance/compact storage tests passed"); return bad != 0;
 }

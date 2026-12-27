@@ -644,6 +644,9 @@ typedef struct { uint16_t len; uint8_t on, has; uint8_t b[TRK_ALT_MAX]; } trk_al
 #define ARP_NRHY 8u
 #define ARP_ORD(t) ((uint32_t)(t)->p[P_AORDER] & 1u)
 #define ARP_RHY(t) (((uint32_t)(t)->p[P_AORDER] >> 1) % ARP_NRHY)
+/* (YELL) ARP 2's HOLD (P_AHOLD): OFF; ON the keys latched (ARP OFF: LATCH); SEQ (ARP on) the arp plays the steps' notes,
+ * recording writes the keys (seq.c arp_seq). Every project and preset before it: 0 / 1 */
+enum { AH_OFF, AH_ON, AH_SEQ };
 static const uint8_t ARP_RHY_MASK[ARP_NRHY] = {0x01, 0x0D, 0x05, 0x0B, 0x09, 0x07, 0x01, 0x49};   /* bit k: step k plays */
 static const uint8_t ARP_RHY_LEN[ARP_NRHY] = {1, 4, 4, 4, 4, 4, 4, 8};
 static uint32_t arp_rhy_hit(uint32_t r, uint32_t step)
