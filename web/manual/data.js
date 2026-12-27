@@ -608,6 +608,10 @@ recipes: [
 
 // ------------------------------------------------------------------------------------------- what's new: (YELL) YELL's versions, then JIANT FM's (README's changelog, digested)
 news: [
+  {v: "YELL 0.0.12", items: [
+    ["ARP en vivo: ARP › ARP 2 › HOLD SEQ. Con el ARP prendido, el arpegiador toca las notas de los pasos: cambiar MODE, RATE, OCT o RHYTHM mientras suena cambia lo que se oye. Al grabar se escriben las teclas, no el arpegio.", "Live ARP: ARP › ARP 2 › HOLD SEQ. With ARP on, the arpeggiator plays the steps' notes: changing MODE, RATE, OCT or RHYTHM while playing changes what you hear. Recording writes the keys, not the arpeggio."],
+    ["SAVE › PROJECT, perilla 2 WHAT = SOUNDS: LOAD trae de otra parte los sonidos de todas las pistas, el kit, los efectos y el tempo, y deja tus notas, escala, mutes y automatización. UNDO lo deshace.", "SAVE › PROJECT, knob 2 WHAT = SOUNDS: LOAD brings another part's sounds for every track, the kit, the effects and the tempo, and keeps your notes, scale, mutes and automation. UNDO reverts it."],
+    ["Al prender, el tempo es el de la parte en la que estabas, tal como está guardada (avisa BPM OF PART B si cambió).", "At power-on the tempo is the one of the part you were on, as stored (it says BPM OF PART B if it changed)."]]},
   {v: "YELL 0.0.11", items: [
     ["SAVE › PROJECT: SECT se pone en la parte en la que estás (antes quedaba en A, y estando en la B el SAVE la escribía en la A). Girarla a mano vale hasta que cambies de parte.", "SAVE › PROJECT: SECT follows the part you are on (it stayed on A, so on part B a SAVE wrote it into A). Turning it by hand holds until the part changes."],
     ["El aviso dice OVERWRITE PART A? (decía PROJECT, y era la parte).", "The dialog says OVERWRITE PART A? (it said PROJECT, and it was the part)."]]},
