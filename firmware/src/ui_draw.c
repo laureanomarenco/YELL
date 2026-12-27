@@ -1575,12 +1575,10 @@ static void draw_columns(void)
         uint32_t k = (uint32_t)song.g[G_SLOT] - 1u;
         int used = graph_project_used(k);
         if (save_level() == SV_PROJ) {                   /* (0.8.5) SAVE > PROJECT's SECTIONS: SECT, its NAME */
-            const char *nm;
             val[0] = (char)('A' + (k & 3u)); val[1] = 0;
             draw_column(0, "SECT", val, "", VAL(0u), (int32_t)(k & 3u) * 1000 / 3, ICON_AUTO);
-            nm = used ? graph_project_name(k) : "";
-            card_free_next = 1;
-            draw_column(1, "NAME", !used ? "--" : nm[0] ? nm : "USED", "", used ? T_THEME : T_DIM, -1, ICON_NONE);
+                                                         /* (YELL: KNOB 2 was the NAME, shown; the chips show it) */
+            draw_column(1, "WHAT", ui.ldsnd ? "SOUNDS" : "ALL", "", VAL(1u), ui.ldsnd ? 1000 : 0, ICON_AUTO);
         } else {
             fmt_int(val, (int32_t)song_cur + 1);
             draw_column(0, "PROJECT", val, "", VAL(0u), (int32_t)song_cur * 1000 / (int32_t)(NSONG - 1u), ICON_X_SONG);

@@ -2437,6 +2437,60 @@ static void project_load(uint32_t slot)
     }
 }
 
+/* (YELL) LOAD SOUNDS keeps these of the music now: the sequence (LEN DIV SWING GATE, OFS PIT, HUMAN, REC Q, CHANCE,
+ * MUTATE's PATTERN), the scale (ROOT SCALE QUANT TRANS: they move the notes) and the mutes */
+static int seq_kept(uint32_t i)
+{
+    return (i >= P_ROOT && i <= P_SGATE) || i == P_SOFS || i == P_POFS || i == P_MUTE ||
+           (!FELUCCA_FM4 && (i == P_HVEL || i == P_HTIM || i == P_HGAT || i == P_HRQ || i == P_TCHAN || i == P_MPAT));
+}
+/* (YELL) SAVE > PROJECT, KNOB 2 SOUNDS, LOAD: part slot's sounds into the music now, its notes kept. From the part: every
+ * track's engine, preset and sound (mix, sends, ARP, CHORD too), the FM6 patches, the DRUM-X kit, the global effects
+ * and the tempo, the macros, VOICE's words. Kept: the steps, seq_kept, the automation and locks, the other takes, the
+ * punch-in lane, the kit's mutes, the name, the part it is (live.cur). UNDO: GLO + G4. 0 done */
+static int project_load_sounds(uint32_t slot)
+{
+    project_t *p = &proj_scratch;
+    uint32_t k, i, f;
+    int8_t cur = live.cur;
+    uint8_t pc = proj_cur;
+    int16_t plen = song.g[G_PFXLEN], pres = song.g[G_PFXRES];
+    char b[24] = "SOUNDS OF A";
+    undo_mark();                                        /* (uses proj_scratch: first) */
+#if FELUCCA_FLASH
+    if (flash_ok && !proj_import(&proj_scratch, &proj_slot[slot & 3u], sizeof(project_store_t))) proj_fetch(slot);
+#endif
+    if (!sec_import(p, slot)) { ui_message("EMPTY SLOT"); return 1; }
+    proj_bound(p);
+    f = motion_guard();
+    for (k = 0; k < NTRK; k++) {
+        for (i = 0; i < P_COUNT; i++)
+            if (seq_kept(i))
+                p->t[k].p[i] = motion_base_value(&trk[k], i);
+        memcpy(p->t[k].step, trk[k].step, sizeof p->t[k].step);
+    }
+    p->motion = motion;
+    motion_unguard(f);
+    alt_copy(&p->alt, &trk_alt);
+    memcpy(p->pfx_lane, pfx_lane, sizeof p->pfx_lane);
+    p->pfx_ltgt = pfx_ltgt;
+    p->dx_mute = dx_mute;
+    p->sel = song.sel;
+    memset(p->name, 0, sizeof p->name);
+    memcpy(p->name, proj_name, str_len(proj_name));
+    p->sum = proj_sum(p);
+    if (project_restore_runtime(p))
+        return 1;
+    song.g[G_PFXLEN] = plen;                            /* (the punch-in lane's own LEN and RES) */
+    song.g[G_PFXRES] = pres;
+    proj_cur = pc;
+    live.cur = cur;
+    b[10] = (char)('A' + (slot & 3u));
+    ui_say(b, "");
+    str_cpy(ui.msg2, "NOTES KEPT", sizeof ui.msg2);
+    return 0;
+}
+
 /* (YELL 0.0.7) LOAD on an empty part (SAVE > PROJECT, the dialog NEW EMPTY PART): a new part there. Every track's
  * steps, automation and other take go, and the punch-in lane; the sounds, the DRUM-X kit, the mix stay as they were;
  * the part is the one playing, SAVE stores there. UNDO: GLO + G4 */

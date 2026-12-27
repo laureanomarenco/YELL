@@ -1313,8 +1313,11 @@ static void edit_param(uint32_t slot, int32_t steps)
     }
     if (pg->graph == GR_SLOTS && save_on() && save_level() == SV_PROJ) {   /* (0.8.5) SAVE > PROJECT's SECTIONS: KNOB 1
                                                          * the section, KNOB 2 its name (shown; EDIT renames it) */
-        if (slot == 1u)
+        if (slot == 1u) {                                 /* (YELL) KNOB 2: what LOAD brings, ALL or SOUNDS (the notes kept) */
+            ui.ldsnd = steps > 0;
+            ui.force = 1;
             return;
+        }
         if (slot == 0u)
             slot = 1u;
     }
@@ -1467,6 +1470,11 @@ static void act_do(void)
         ui.act = 0;
     switch (id) {
     case G_LOAD:
+        if (ui.ldsnd && save_on() && save_level() == SV_PROJ) {   /* (YELL) SOUNDS: the part's sounds, the notes kept */
+            if (!project_used(k)) { ui_message("NO SOUNDS THERE"); break; }
+            (void)project_load_sounds(k);
+            break;
+        }
         if (!project_used(k)) {                           /* (YELL 0.0.7) an empty part: a new one there, the sounds
                                                            * kept (asks; was EMPTY SLOT, no way into a new project) */
             if (chain_busy()) { ui_message("STOP TO EDIT"); break; }

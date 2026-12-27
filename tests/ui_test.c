@@ -8256,6 +8256,56 @@ static int test_sect_follows(void)
     return bad;
 }
 
+/* (YELL) SAVE > PROJECT, KNOB 2 WHAT: SOUNDS, LOAD: another part's sounds (every track's, the kit, the global effects,
+ * the tempo) into the music now; its notes, the sequence, the scale, the automation, the name and the part it is stay */
+static int test_load_sounds(void)
+{
+    int bad = 0, ok;
+    uint8_t kit_a[sizeof dx_kit], kit_b[sizeof dx_kit];
+    ui_power_on();
+    if (song_cur) (void)song_select(0);
+    sl_steps(60);                                       /* part A: T2 ATK 11, LEVEL 50, 140 BPM, its kit */
+    trk[1].p[P_ATK] = 11; trk[1].p[P_LEVEL] = 50; song.g[G_BPM] = 140; song.g[G_RSIZE] = 20;
+    memcpy(kit_a, dx_kit, sizeof kit_a);
+    project_save(0);
+    sl_steps(70);                                       /* part B: other sounds, its own notes, LEN, TRANS */
+    trk[1].p[P_ATK] = 99; trk[1].p[P_LEVEL] = 90; song.g[G_BPM] = 100; song.g[G_RSIZE] = 90;
+    trk[1].p[P_SLEN] = 7; trk[1].p[P_TRANS] = 3;
+    ((uint8_t *)dx_kit)[3] ^= 0x55u;
+    memcpy(kit_b, dx_kit, sizeof kit_b);
+    str_cpy(proj_name, "PART B", sizeof proj_name);
+    project_save(1);
+    ok = live.cur == 1 && memcmp(kit_a, kit_b, sizeof kit_a) != 0;
+    go_home(); frame(); press(B_SAVE); frame();
+    nav_put(SEC_SAVE, "PROJECTS"); frame();
+    turn(EN_SELECT, -2); frame();
+    ok &= save_level() == SV_PROJ && !ui.ldsnd;
+    song.g[G_SLOT] = 1;                                 /* SECT A */
+    turn(EN_K2, 1); frame();
+    ok &= ui.ldsnd == 1;
+    bad += check("LOAD SOUNDS: SAVE > PROJECT's KNOB 2 WHAT: ALL, right SOUNDS", ok);
+    turn(EN_K3, 1); press(B_OCTUP); frame();
+    ok = trk[1].p[P_ATK] == 11 && trk[1].p[P_LEVEL] == 50 && song.g[G_BPM] == 140 && song.g[G_RSIZE] == 20 &&
+         !memcmp(dx_kit, kit_a, sizeof kit_a);
+    bad += check("  part A's sounds, mix, kit, global effects and tempo", ok);
+    ok = trk[0].step[0].note[0] == 70 && trk[1].step[0].note[0] == 71 && trk[1].p[P_SLEN] == 7 && trk[1].p[P_TRANS] == 3 &&
+         live.cur == 1 && str_eq(proj_name, "PART B") && msg_is("SOUNDS OF A") && str_eq(ui.msg2, "NOTES KEPT");
+    bad += check("  the notes, LEN, TRANS, the name and the part (B) kept: SOUNDS OF A, NOTES KEPT", ok);
+    ok = !undo_do() && trk[1].p[P_ATK] == 99 && song.g[G_BPM] == 100 && !memcmp(dx_kit, kit_b, sizeof kit_b) &&
+         trk[0].step[0].note[0] == 70;
+    bad += check("  UNDO: part B's sounds back", ok);
+    go_home(); frame(); press(B_SAVE); frame();
+    nav_put(SEC_SAVE, "PROJECTS"); frame();
+    turn(EN_SELECT, -2); frame();
+    ok = !ui.ldsnd;
+    song.g[G_SLOT] = 3;                                 /* SECT C: empty */
+    turn(EN_K2, 1); frame();
+    turn(EN_K3, 1); press(B_OCTUP); frame();
+    ok &= msg_is("NO SOUNDS THERE") && trk[1].p[P_ATK] == 99;
+    bad += check("  the page again: ALL; SOUNDS of an empty part: NO SOUNDS THERE, nothing changed", ok);
+    return bad;
+}
+
 /* 1.1.5: the REC layer (ui_layer.c). REC held past HOLD on any page opens it (up to 1.1.4 REC held on SEQ asked "CLEAR Tn
  * SEQUENCE?", Discussion #91: gone, and its "HOLD: CLEAR" hint and the footer's REC + trash with it); a tap still
  * arms / disarms. F3 CLEAR (no dialog), G3 CLICK, A3 COUNT-IN, B3 CLICK LEVEL (each the next
@@ -12608,6 +12658,7 @@ int main(void)
     bad += test_song_layer();
     bad += test_project_page();
     bad += test_sect_follows();
+    bad += test_load_sounds();
     bad += test_lofi_rtrg();
     bad += test_key_latch();
     bad += test_load_budget();

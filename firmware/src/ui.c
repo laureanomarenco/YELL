@@ -15,6 +15,7 @@ static const engine_t *trk_engp(const track_t *t) { return ENGINES[trk_eng(t)]; 
 static int project_save(uint32_t slot);
 static void panel_setup(void);
 static void project_load(uint32_t slot);
+static int project_load_sounds(uint32_t slot);    /* (YELL) project.c */
 static void project_new_part(uint32_t slot);   /* (YELL 0.0.7) project.c */
 static void section_store(uint32_t s);          /* (YELL) song_main.c: STORE OVER A? OK */
 static int section_jump(uint32_t s);    /* (song_main.c: 0.6.80, channel 16's PROGRAM CHANGE) */
@@ -298,6 +299,7 @@ static struct {
     uint8_t confirm_trk;         /* the track it clears, the slot it overwrites */
     uint8_t uslot;               /* SAVE > USER: the selected user preset slot */
     uint8_t ppick;               /* SEQ > PATTERNS: the pattern picked (pat_count list index) */
+    uint8_t ldsnd;               /* (YELL) SAVE > PROJECT's KNOB 2: LOAD brings the part ALL (0) or its SOUNDS (1, the notes kept) */
     uint8_t song_row;            /* SONG: row selected, count selects the next empty row */
     uint8_t ev_row;              /* SEQ > AUTO LIST (ui_input.c ev_*): the row selected (the track's count: + ADD LOCK) */
     uint8_t ev_step, ev_id;      /* .. + ADD LOCK: the step and the parameter a lock is added on */
@@ -798,6 +800,7 @@ static void page_entered(void)
 {
     const page_t *pg = cur_page();
     ui.knob_ms = fm1_ms;                         /* (0.9.0) HUD: the knob row whole again on a new page */
+    ui.ldsnd = 0;                                /* (YELL) SAVE > PROJECT: LOAD brings ALL until its KNOB 2 says SOUNDS */
     if (!ui.home && pg->fam == FAM_FX && fx_trk_k(ui.page) < 0 && pg->graph != GR_BUSES)
         ui.fxmod = (uint8_t)fx_mod_of(ui.page);  /* (FX: the effect shown, BUSES' tile lit) */
     if (!ui.home && pg->graph == GR_EVENTS)      /* AUTO LIST: + ADD LOCK on the SEQ cursor's step */
