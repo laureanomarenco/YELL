@@ -525,7 +525,11 @@ EXPORT uint8_t *web_anim_levels(void)
  * piece's name after */
 EXPORT void web_gen(uint32_t genre, uint32_t seed, uint32_t energy, uint32_t form)
 {
-    (void)genre; (void)seed; (void)energy; (void)form;  /* (YELL 1.4.0) GEN removed: nothing */
+    uint32_t k;                                         /* (YELL 1.4.0) GEN removed; (YELL) the tests' music: SEQ's dice */
+    (void)genre; (void)energy; (void)form;              /* on every live track, from the seed (tests/ui_test.c test_song) */
+    rng_state = seed * 2654435761u | 1u;
+    for (k = 0; k < trk_live; k++)
+        (void)dice_seq(&trk[k]);
 }
 EXPORT const char *web_gen_last(void) { return ""; }
 EXPORT uint32_t web_gen_count(void) { return NGENRE; }
@@ -650,6 +654,14 @@ EXPORT uint32_t web_bk_len(uint32_t id)   /* the object as it is now, into web_b
     return 0;
 }
 EXPORT void web_mix_skip(uint32_t mask) { mix_skip = (uint8_t)mask; }
+EXPORT void web_voices_apart(uint32_t on) { web_vapart = (uint8_t)(on != 0u); }   /* (YELL) voice.c voice_cap */
+EXPORT uint32_t web_voice_kills(void) { return voice_kills; }   /* (YELL) voices given up since power-on (the tests) */
+/* (YELL) the stems' leveler (fx.c wlv_block): 1 the mix keeps its gain, 2 a stem takes it, without limiter or soft
+ * clip; 0 as the FM-1. From the next block, counted again */
+EXPORT void web_lev_mode(uint32_t m) { wlv_mode = (uint8_t)(m <= 2u ? m : 0u); wlv_n = 0; }
+EXPORT uint16_t *web_lev_buf(void) { return wlv_g; }   /* the gains (the mix's device to each stem's) */
+EXPORT uint32_t web_lev_max(void) { return WLV_MAX; }
+EXPORT uint32_t web_lev_n(void) { return wlv_n < WLV_MAX ? wlv_n : WLV_MAX; }
 EXPORT uint32_t web_song_select(uint32_t n) { return (uint32_t)song_switch(n, 1); }   /* 0 = done (stopped, n < 8) */
 EXPORT uint32_t web_song_cur(void) { return song_cur; }
 EXPORT uint32_t web_song_rows(void) { return chain_config.count; }

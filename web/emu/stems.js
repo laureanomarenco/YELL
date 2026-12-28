@@ -6,8 +6,8 @@
 // part keeps running, only its sound and its sends are left out), and once whole. Each pass is a new device from
 // the same flash and seed, so the stems line up to the sample and sum to the mix before the master (the master's
 // leveler, limiter and clip are not linear: the MIX file is the master as the FM-1 plays it). Every stem carries its
-// own share of the DELAY, REVERB and CHORUS buses: what the part sends, nothing of the others. 16-bit stereo WAVs at
-// 44.1 kHz in one ZIP (stored, no compression). Runs as a module Worker (index.html) and imports into Node
+// own share of the DELAY, REVERB and CHORUS buses: what the part sends, nothing of the others. (YELL) 32-bit float stereo WAVs at
+// 44.1 kHz in one ZIP (stored, no compression); the stems at their level in the mix, before its limiter (renderStems). Runs as a module Worker (index.html) and imports into Node
 // (stems_test.mjs, midi_test.mjs).
 // (studio, the song's MIDI) The MIX pass also keeps the notes each track plays (notes-api.h: the firmware's MIDI OUT ALL,
 // each track on its channel, every note-on with its note-off), placed in samples on the output: midi [{ t, track 1..6,
@@ -34,15 +34,18 @@ export function crc32(bytes, crc = 0) {
 }
 const u16 = (v, a, o) => { a[o] = v & 255; a[o + 1] = (v >>> 8) & 255; };
 const u32 = (v, a, o) => { u16(v & 0xFFFF, a, o); u16(v >>> 16, a, o + 2); };
-/* a 16-bit stereo WAV of two Float32Arrays (clipped at full scale) */
+/* (YELL) a 32-bit float stereo WAV of two Float32Arrays (WAVE_FORMAT_IEEE_FLOAT, with its fact chunk): never clipped,
+ * a stem above full scale keeps its peaks (it was 16-bit, clipped at full scale). WAV_HEAD bytes before the samples */
+export const WAV_HEAD = 58;
 export function wavStereo(l, r, rate = RATE) {
-  const n = Math.min(l.length, r.length), out = new Uint8Array(44 + n * 4), dv = new DataView(out.buffer);
+  const n = Math.min(l.length, r.length), out = new Uint8Array(WAV_HEAD + n * 8), dv = new DataView(out.buffer);
   const tag = (s, o) => { for (let i = 0; i < 4; i++) out[o + i] = s.charCodeAt(i); };
-  tag("RIFF", 0); u32(36 + n * 4, out, 4); tag("WAVE", 8); tag("fmt ", 12); u32(16, out, 16); u16(1, out, 20); u16(2, out, 22);
-  u32(rate, out, 24); u32(rate * 4, out, 28); u16(4, out, 32); u16(16, out, 34); tag("data", 36); u32(n * 4, out, 40);
-  for (let i = 0, o = 44; i < n; i++, o += 4) {
-    dv.setInt16(o, Math.max(-32768, Math.min(32767, Math.round(l[i] * 32767))), true);
-    dv.setInt16(o + 2, Math.max(-32768, Math.min(32767, Math.round(r[i] * 32767))), true);
+  tag("RIFF", 0); u32(WAV_HEAD - 8 + n * 8, out, 4); tag("WAVE", 8); tag("fmt ", 12); u32(18, out, 16); u16(3, out, 20); u16(2, out, 22);
+  u32(rate, out, 24); u32(rate * 8, out, 28); u16(8, out, 32); u16(32, out, 34); u16(0, out, 36);
+  tag("fact", 38); u32(4, out, 42); u32(n, out, 46); tag("data", 50); u32(n * 8, out, 54);
+  for (let i = 0, o = WAV_HEAD; i < n; i++, o += 8) {
+    dv.setFloat32(o, Number.isFinite(l[i]) ? l[i] : 0, true);
+    dv.setFloat32(o + 4, Number.isFinite(r[i]) ? r[i] : 0, true);
   }
   return out;
 }
@@ -177,6 +180,8 @@ export function renderPass(dev, skipMask, opts, onFrames) {
   const l = [], r = [], capture = !!(opts.capture && ex.web_notes && ex.web_midi_take && ex.web_ring_lag), midi = [], tempo = [];
   let frames = 0, started = false, ending = -1, loopEnd = -1;
   ex.web_mix_skip(skipMask & 63);
+  if (ex.web_lev_mode) ex.web_lev_mode(opts.lev | 0);  // (YELL) 1 the mix keeps its leveler's gain, 2 a stem takes it (raw)
+  if (ex.web_voices_apart) ex.web_voices_apart(opts.apart ? 1 : 0);  // (YELL) every part its own 8 voices (voice.c)
   if (capture) { ex.web_notes(1); while (ex.web_midi_take() !== 0); }
   if (opts.mode === "song") {
     if (ex.web_song_select((opts.song | 0) & 7) && ex.web_song_cur() !== ((opts.song | 0) & 7)) throw new Error("the song could not be selected (stop the device first)");
@@ -230,14 +235,23 @@ export async function renderStems(wasmBytes, backup, opts = {}, onProgress = () 
   const stems = (opts.stems || Array.from({ length: live }, (_, i) => i)).filter((k) => k < live);
   const steps = stems.length + 1;
   onProgress(0, steps, "MIX");
-  const mix = renderPass(first, 0, { ...opts, capture: opts.midi !== false }, (f) => onProgress(0, steps, `MIX ${(f / RATE).toFixed(0)} s`));
+  /* (YELL) the stems at their level in the mix: the MIX pass keeps its leveler's gain (fx.c wlv_block), each stem
+   * takes it and leaves the limiter and the soft clip out (float WAVs: never clipped); they sum to the mix before them.
+   * opts.raw false, or an older felucca.wasm: each stem through the whole master, as before.
+   * opts.apart: the stems "apart": each part with its own 8 voices (the FM-1 shares 8 between all, and a busy part takes
+   * them from the others: notes cut short). The MIX stays the FM-1's, so the stems no longer sum to it */
+  const raw = opts.raw !== false && !!first.ex.web_lev_mode && stems.length > 0;
+  const apart = !!opts.apart && !!first.ex.web_voices_apart && stems.length > 0;
+  const mix = renderPass(first, 0, { ...opts, apart: false, capture: opts.midi !== false, lev: raw ? 1 : 0 }, (f) => onProgress(0, steps, `MIX ${(f / RATE).toFixed(0)} s`));
   const n = mix.l.length, midi = mix.midi ? pairNotes(mix.midi, n) : null;
+  const gains = raw ? new Uint16Array(first.mem.buffer, first.ex.web_lev_buf(), first.ex.web_lev_n()).slice() : null;
   for (let s = 0; s < stems.length; s++) {
     const k = stems[s];
     onProgress(s + 1, steps, `T${k + 1}`);
     const dev = await deviceFromBackup(wasmBytes, backup);
+    if (gains) new Uint16Array(dev.mem.buffer, dev.ex.web_lev_buf(), gains.length).set(gains);
     const skip = (63 & ~(1 << k)) & 63;
-    const p = renderPass(dev, skip, { ...opts, maxFrames: n }, (f) => onProgress(s + 1, steps, `T${k + 1} ${(f / RATE).toFixed(0)} s`));
+    const p = renderPass(dev, skip, { ...opts, apart, maxFrames: n, lev: raw ? 2 : 0 }, (f) => onProgress(s + 1, steps, `T${k + 1} ${(f / RATE).toFixed(0)} s`));
     let peak = 0;
     for (let i = 0; i < p.l.length; i++) peak = Math.max(peak, Math.abs(p.l[i]), Math.abs(p.r[i]));
     passes.push({ k, peak, n: p.l.length });
@@ -245,7 +259,7 @@ export async function renderStems(wasmBytes, backup, opts = {}, onProgress = () 
   }
   files.push({ name: "MIX.wav", data: wavStereo(mix.l, mix.r) });
   if (midi) files.push(...midiFiles(midi, mix.tempo, live));
-  return { files, seconds: n / RATE, passes, zip: zipStore(files), midi, tempo: mix.tempo || [], rate: RATE };
+  return { files, seconds: n / RATE, passes, zip: zipStore(files), midi, tempo: mix.tempo || [], rate: RATE, raw, apart };
 }
 
 // ---------------------------------------------------------------------------------------------- the Worker

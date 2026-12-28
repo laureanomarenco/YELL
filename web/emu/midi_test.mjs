@@ -9,7 +9,7 @@
 // same notes twice; the MIDI files (SONG.mid type 1, a tempo track then one per track; T<k>.mid type 0) parsed back to
 // the same notes at the right ticks; the ZIP's entries; held notes ended at the end, struck-again notes, stray note-offs.
 import fs from "fs";
-import { renderStems, renderPass, deviceFromBackup, pairNotes, unzipStore, PPQ } from "./stems.js";
+import { renderStems, renderPass, deviceFromBackup, pairNotes, unzipStore, PPQ, WAV_HEAD } from "./stems.js";
 
 const bytes = fs.readFileSync(process.argv[2] || "build/emu/felucca.wasm");
 let fails = 0;
@@ -70,7 +70,7 @@ check("every event on its track's channel (1..6), inside the render, in time ord
         `T${ons[0].track} plays in ${bars.size} of ${songBars} bars`, onGrid.length >= ons.length / 2 && bars.size >= songBars * 0.75);
   const mix = unzipStore(out.zip).find((f) => f.name === "MIX.wav").data, dv = new DataView(mix.buffer, mix.byteOffset);
   let audible = -1;
-  for (let i = 0; i < (mix.length - 44) / 4 && audible < 0; i++) if (Math.abs(dv.getInt16(44 + 4 * i, true)) > 64) audible = i;
+  for (let i = 0; i < (mix.length - WAV_HEAD) / 8 && audible < 0; i++) if (Math.abs(dv.getFloat32(WAV_HEAD + 8 * i, true)) > 64 / 32768) audible = i;   // (YELL: float)
   check(`the first note-on (${first}) where the music starts (${audible}), within 128 samples`, audible >= 0 && Math.abs(audible - first) <= 128);
 }
 { /* the notes do not change the sound; the same notes again */

@@ -227,7 +227,7 @@ const TEXT = {
     recFewerLong: "Llegan %got canales y el modo de la FM-1 manda %need. Fijate que en Entrada esté elegida la FM-1 (en Android suele llamarse «USB audio»), no «Predeterminado», que es el micrófono del teléfono. Si aun así llegan menos: los stems de una canción desde un backup (abajo) son exactos y sin límite. Si estás en una computadora: después de cambiar el modo USB de la FM-1, desenchufala y volvé a enchufarla, y recargá esta página. En Windows, además: Configuración de sonido › Más opciones › Grabación › la FM-1 › Propiedades › Opciones avanzadas: elegí el formato de 8 canales.",
     laneTrack: "pista, mono", lane_L: "master izquierdo", lane_R: "master derecho", lane_FXL: "efectos, izquierda", lane_FXR: "efectos, derecha",
     lane_VOX: "la voz mezclada", lane_DRY: "la voz como llegó", recMute: "Silenciar", recSolo: "Solo",
-    stWhat: "Qué", stLive: "La sección que suena (8 compases)", stGo: "Stems desde la FM-1", stFile: "…o desde un backup",
+    stWhat: "Qué", stVoices: "Voces", stVApart: "Pistas sueltas: 8 voces cada una, ninguna corta a otra (para mezclar en un DAW; los stems ya no suman el MIX)", stVShared: "Como la FM-1: 8 voces para todas (los stems suman el MIX)", stLive: "La sección que suena (8 compases)", stGo: "Stems desde la FM-1", stFile: "…o desde un backup",
     stReading: "Leyendo el backup de la FM-1… ", stRender: "Armando los stems: ", stDone: "Listo: el ZIP con cada pista está en tus descargas, y cada WAV abajo, en Tomas.", stNeedDev: "Conectá la FM-1 (Inicio) o prendé el emulador, o elegí un archivo de backup.",
     recSaved: "Toma guardada: está abajo, en Tomas.",
     recSrcFm1: "La FM-1 por USB es una entrada de audio: estéreo (USB > AUDIO), u 8 canales en USB > STEMS (las 6 pistas y los efectos por separado). Elegila acá.",
@@ -458,7 +458,7 @@ const TEXT = {
     recFewerLong: "%got channels come in and the FM-1's mode sends %need. Check that Input is the FM-1 (on Android it is often called «USB audio»), not «Default», which is the phone's microphone. If fewer still come in: a song's stems from a backup (below) are exact and unlimited. On a computer: after changing the FM-1's USB mode, unplug it, plug it back and reload this page. On Windows, also: Sound settings › More sound settings › Recording › the FM-1 › Properties › Advanced: pick the 8-channel format.",
     laneTrack: "track, mono", lane_L: "master left", lane_R: "master right", lane_FXL: "effects, left", lane_FXR: "effects, right",
     lane_VOX: "the voice as mixed", lane_DRY: "the voice as it came", recMute: "Mute", recSolo: "Solo",
-    stWhat: "What", stLive: "The section playing (8 bars)", stGo: "Stems from the FM-1", stFile: "…or from a backup",
+    stWhat: "What", stVoices: "Voices", stVApart: "Tracks apart: 8 voices each, none cuts another (to mix in a DAW; the stems no longer sum to the MIX)", stVShared: "As the FM-1: 8 voices for all (the stems sum to the MIX)", stLive: "The section playing (8 bars)", stGo: "Stems from the FM-1", stFile: "…or from a backup",
     stReading: "Reading the FM-1's backup… ", stRender: "Making the stems: ", stDone: "Done: the ZIP with each track is in your downloads, and each WAV below, in Takes.", stNeedDev: "Connect the FM-1 (Home) or switch the emulator on, or pick a backup file.",
     recSaved: "Take saved: it is below, under Takes.",
     recSrcFm1: "The FM-1 over USB is an audio input: stereo (USB > AUDIO), or 8 channels in USB > STEMS (the 6 tracks and the effects apart). Pick it here.",
@@ -1133,6 +1133,7 @@ async function stemsFrom(archiveOrNull, mixOnly, midiOnly) {
     }
     const backup = BK.readBackup(archive), wasm = await (await fetch(base + "felucca.wasm")).arrayBuffer();
     const v = $("stsong").value, opts = v === "live" ? { mode: "live", bars: 8 } : { mode: "song", song: +v };
+    opts.apart = !$("stvoices") || $("stvoices").value !== "shared";   // (YELL) each part its own voices (stems.js)
     if (mixOnly || midiOnly) opts.stems = [];                     // (the mix alone, and the MIDI: quicker)
     const out = await new Promise((res, rej) => {
       const w = new Worker(base + "stems.js", { type: "module" });
@@ -1171,7 +1172,7 @@ async function stemsFrom(archiveOrNull, mixOnly, midiOnly) {
 }
 $("stgo").addEventListener("click", () => stemsFrom(null));
 $("stfile").addEventListener("change", async () => { const f = $("stfile").files[0]; if (f) stemsFrom(JSON.parse(await f.text())); $("stfile").value = ""; });
-/* the renderer's ZIP is stored (no compression) and its WAVs 16-bit stereo: read back without a library */
+/* the renderer's ZIP is stored (no compression) and its WAVs stereo (16-bit, or 32-bit float from YELL 0.0.12): read back without a library */
 function unzipStored(z) {
   const out = [], dv = new DataView(z.buffer, z.byteOffset, z.byteLength);
   for (let o = 0; o + 30 <= z.length && dv.getUint32(o, true) === 0x04034B50;) {
@@ -1184,8 +1185,10 @@ function unzipStored(z) {
 function readWav(b) {
   const dv = new DataView(b.buffer, b.byteOffset, b.byteLength), ch = dv.getUint16(22, true), rate = dv.getUint32(24, true);
   let o = 12; while (o + 8 <= b.length && String.fromCharCode(...b.subarray(o, o + 4)) !== "data") o += 8 + dv.getUint32(o + 4, true);
-  const n = Math.floor(dv.getUint32(o + 4, true) / (2 * ch)), l = new Float32Array(n), r = new Float32Array(n);
-  for (let i = 0, p = o + 8; i < n; i++, p += 2 * ch) { l[i] = dv.getInt16(p, true) / 32768; r[i] = ch > 1 ? dv.getInt16(p + 2, true) / 32768 : l[i]; }
+  const fl = dv.getUint16(20, true) === 3 && dv.getUint16(34, true) === 32, w = fl ? 4 : 2;   // (YELL) the renderer's float WAVs
+  const n = Math.floor(dv.getUint32(o + 4, true) / (w * ch)), l = new Float32Array(n), r = new Float32Array(n);
+  const get = fl ? (p) => dv.getFloat32(p, true) : (p) => dv.getInt16(p, true) / 32768;
+  for (let i = 0, p = o + 8; i < n; i++, p += w * ch) { l[i] = get(p); r[i] = ch > 1 ? get(p + w) : l[i]; }
   return { l, r, rate };
 }
 

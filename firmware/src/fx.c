@@ -437,6 +437,29 @@ static __attribute__((noinline)) void master_begin(void)
                                                          * limiter's headroom (0.5.1: was 16000, it limited 95 % of the time) */
 #define LEV_GATE 400                                    /* -38 dB */
 static int32_t lev_env, lev_g = 32768, lev_cur = 32768, lev_dg;   /* the gain now and its step a sample (master_out) */
+#ifdef FELUCCA_WEB
+/* (YELL) the browser's stems (web/emu/stems.js): the MIX pass (mode 1) keeps its leveler's gain, a block each; a stem
+ * pass (mode 2) takes that gain block by block (the part at its level in the mix, not leveled alone) and leaves the
+ * limiter and the soft clip out (master_out): the stems sum to the mix before them, written as float, never clipped.
+ * Blocks counted from web_lev_mode; 0: as the FM-1. Web only: the FM-1's image does not change */
+#define WLV_MAX (44100u * 60u * 21u / CTL)              /* (stems.js renders 20 min at most, and the tail) */
+#define WLV_MIN 11500                                   /* (lev_block's lowest gain: the rest fits 16 bits) */
+static uint16_t wlv_g[WLV_MAX];
+static uint32_t wlv_n;
+static uint8_t wlv_mode;
+static void wlv_block(void)
+{
+    if (wlv_mode == 1u && wlv_n < WLV_MAX)
+        wlv_g[wlv_n] = (uint16_t)(lev_g - WLV_MIN);
+    else if (wlv_mode == 2u) {
+        int32_t g = wlv_g[wlv_n < WLV_MAX ? wlv_n : WLV_MAX - 1u] + WLV_MIN;
+        lev_cur = lev_g;                                /* (as lev_block: the ramp from the last gain) */
+        lev_dg = (g - lev_g) / CTL;
+        lev_g = g;
+    }
+    wlv_n++;
+}
+#endif
 static __attribute__((noinline)) void lev_block(uint32_t n)
 {
     uint32_t i;
@@ -584,6 +607,10 @@ static inline void master_out(int32_t *l, int32_t *r)
     *l = (clamp(*l, -262143, 262143) * (lev_cur >> 4)) >> 11;   /* (JIANT 0.5) the leveler's gain (lev_block) */
     *r = (clamp(*r, -262143, 262143) * (lev_cur >> 4)) >> 11;
     lev_cur += lev_dg;
+#ifdef FELUCCA_WEB
+    if (wlv_mode == 2u)                                 /* (YELL) a stem: no limiter, no soft clip (wlv_block) */
+        return;
+#endif
     al = *l < 0 ? -*l : *l;
     ar = *r < 0 ? -*r : *r;
     a = al > ar ? al : ar;
@@ -2677,6 +2704,9 @@ static __attribute__((noinline)) void mix_block(int32_t *out, uint32_t n)   /* (
 #ifndef FX_HUSH_OFF                                     /* (tests/hush_test.c: the reference without it) */
     if (!perf && mix_hush()) {                          /* (0.9.16) all at rest: nothing rendered (above) */
         mix_silent(out, n, t0);
+#ifdef FELUCCA_WEB
+        wlv_block();                                    /* (YELL) the stems' passes count every block */
+#endif
         return;
     }
 #endif
@@ -2770,10 +2800,16 @@ static __attribute__((noinline)) void mix_block(int32_t *out, uint32_t n)   /* (
 #ifndef FX_HUSH_OFF
     if ((mix_msil = (uint8_t)(!perf && master_rest(n))) != 0) {   /* (0.9.16) the master at rest: exactly 0 out */
         memset(out, 0, 2u * n * sizeof *out);
+#ifdef FELUCCA_WEB
+        wlv_block();                                    /* (YELL) a silent block counts too (the stems' passes) */
+#endif
         return;
     }
 #endif
     lev_block(n);                                       /* (JIANT 0.5) the leveler: the loudness held */
+#ifdef FELUCCA_WEB
+    wlv_block();                                        /* (YELL) the stems: the mix's gain kept, or taken */
+#endif
     if (perf) {
         perf_master(out, n);
     } else {

@@ -8,7 +8,7 @@
 // equal, every stem inside the mix's length, a part alone is not the mix, the parts left out are silent, the ZIP's
 // directory; CRC-32 of the known string.
 import fs from "fs";
-import { crc32, wavStereo, zipStore, deviceFromBackup, renderPass, renderStems } from "./stems.js";
+import { crc32, wavStereo, zipStore, deviceFromBackup, renderPass, renderStems, WAV_HEAD } from "./stems.js";
 
 const wasmPath = process.argv[2] || "build/emu/felucca.wasm";
 const bytes = fs.readFileSync(wasmPath);
@@ -18,10 +18,12 @@ const peak = (a) => { let p = 0; for (const v of a) p = Math.max(p, Math.abs(v))
 
 check("CRC-32 of \"123456789\" is 0xCBF43926 (zlib's)", crc32(new TextEncoder().encode("123456789")) === 0xCBF43926);
 {
-  const w = wavStereo(new Float32Array([0, 0.5, -1]), new Float32Array([1, 0, 0.25]));
-  const dv = new DataView(w.buffer);
-  check("WAV: 44-byte header, 16-bit stereo 44.1 kHz, the samples clipped and scaled", w.length === 44 + 12 && dv.getUint32(24, true) === 44100 &&
-        dv.getInt16(44, true) === 0 && dv.getInt16(46, true) === 32767 && dv.getInt16(48, true) === 16384 && dv.getInt16(52, true) === -32767);
+  const w = wavStereo(new Float32Array([0, 0.5, -1.5]), new Float32Array([1, 0, 0.25]));
+  const dv = new DataView(w.buffer), tag = (o) => String.fromCharCode(...w.subarray(o, o + 4));
+  check("WAV (YELL): 32-bit float stereo 44.1 kHz, fmt 18 + fact + data, the samples as they are (1.5: not clipped)",   /* (YELL) */
+        w.length === WAV_HEAD + 24 && tag(0) === "RIFF" && dv.getUint32(4, true) === w.length - 8 && tag(38) === "fact" && tag(50) === "data" &&
+        dv.getUint16(20, true) === 3 && dv.getUint16(34, true) === 32 && dv.getUint32(24, true) === 44100 && dv.getUint32(46, true) === 3 &&
+        dv.getFloat32(WAV_HEAD, true) === 0 && dv.getFloat32(WAV_HEAD + 4, true) === 1 && dv.getFloat32(WAV_HEAD + 8, true) === 0.5 && dv.getFloat32(WAV_HEAD + 16, true) === -1.5);
   const z = zipStore([{ name: "a.wav", data: w }, { name: "b.txt", data: new TextEncoder().encode("hi") }]);
   const zv = new DataView(z.buffer), end = z.length - 22;
   check("ZIP: the end record counts two entries, the central directory follows the data", zv.getUint32(end, true) === 0x06054B50 &&
@@ -29,12 +31,13 @@ check("CRC-32 of \"123456789\" is 0xCBF43926 (zlib's)", crc32(new TextEncoder().
 }
 
 /* the piece: a device of its own, the generator's CLUB form (sections and rows) */
-async function pieceBackup() {
+async function pieceBackup(heavy) {
   const { instance } = await WebAssembly.instantiate(bytes, {});
   const ex = instance.exports, mem = ex.memory;
   ex._initialize(); ex.web_nor_erase(); ex.web_master(1023); ex.web_seed(77); ex.web_boot();
   ex.web_render(4096);
-  ex.web_gen(6, 11, 60, 2);                            // TECHNO, seed 11, ENERGY 60, FORM CLUB
+  if (heavy) ex.web_test_heavy();                      // (YELL) 3 pads of 4-note chords held + drums: the 8 voices full
+  else ex.web_gen(6, 11, 60, 2);                       // TECHNO, seed 11, ENERGY 60, FORM CLUB
   for (let k = 0; k < 20; k++) ex.web_render(1024);    // (the main loop writes the sections)
   const objects = [];
   for (const id of [10, 40, 41, 42, 43, 0]) {
@@ -54,9 +57,9 @@ check(`the generator's piece: the live music, the song index and sections (${bk.
   check("a fresh device takes the objects; the song has the rows", dev.ex.web_song_rows() === bk.rows);
   const out = await renderStems(bytes, bk, { mode: "loop", bars: 2, tail: 1 });
   const wavs = out.files.filter((f) => f.name.endsWith(".wav")), names = wavs.map((f) => f.name);   // (and the MIDI: midi_test.mjs)
-  const mixLen = (out.files.find((f) => f.name === "MIX.wav").data.length - 44) / 4;
+  const mixLen = (out.files.find((f) => f.name === "MIX.wav").data.length - WAV_HEAD) / 8;
   check(`loop: MIX and the sounding parts' stems (${names.join(" ")}), ${out.seconds.toFixed(2)} s`,
-        names.includes("MIX.wav") && names.length >= 2 && wavs.every((f) => (f.data.length - 44) / 4 === mixLen) && mixLen > 2 * 4 * 44100 / 2);
+        names.includes("MIX.wav") && names.length >= 2 && wavs.every((f) => (f.data.length - WAV_HEAD) / 8 === mixLen) && mixLen > 2 * 4 * 44100 / 2);
   check("loop: a ZIP of them", out.zip.length > out.files.reduce((n, f) => n + f.data.length, 0) && new DataView(out.zip.buffer).getUint32(0, true) === 0x04034B50);
   const d2 = await deviceFromBackup(bytes, bk), all = renderPass(d2, 63, { mode: "loop", bars: 1, tail: 0.2 });
   check("every part left out: silence", peak(all.l) === 0 && peak(all.r) === 0);
@@ -71,6 +74,22 @@ check(`the generator's piece: the live music, the song index and sections (${bk.
   let same = again.l.length === one.l.length;
   for (let i = 0; same && i < one.l.length; i++) same = one.l[i] === again.l[i];
   check("the same pass twice: the same samples (deterministic from the flash and the seed)", same);
+}
+if (bytes.length && (await WebAssembly.instantiate(bytes, {})).instance.exports.web_voices_apart) {
+  /* (YELL) stems "apart": every part its own 8 voices (voice.c web_vapart). The heavy song cuts notes with the 8
+   * shared (T1 alone with the others running); apart none, and T1 sounds fuller; the MIX stays the FM-1's */
+  const hv = await pieceBackup(true), pass = async (apart) => {
+    const d = await deviceFromBackup(bytes, hv), p = renderPass(d, 62, { mode: "loop", bars: 2, tail: 0.2, apart });
+    let e = 0; for (const v of p.l) e += v * v;
+    return { kills: d.ex.web_voice_kills(), e };
+  };
+  const sh = await pass(false), ap = await pass(true);
+  check(`apart: T1 of the heavy song, voices cut ${sh.kills} shared -> ${ap.kills} apart, ${(10 * Math.log10(ap.e / sh.e)).toFixed(1)} dB fuller`,
+        sh.kills > 0 && ap.kills === 0 && ap.e > sh.e * 1.5);
+  const a = await renderStems(bytes, hv, { mode: "loop", bars: 1, tail: 0.2, midi: false, apart: true });
+  const b = await renderStems(bytes, hv, { mode: "loop", bars: 1, tail: 0.2, midi: false });
+  const ma = a.files.find((f) => f.name === "MIX.wav").data, mb = b.files.find((f) => f.name === "MIX.wav").data;
+  check("apart: the MIX the same as with the voices shared (the FM-1's)", a.apart && !b.apart && ma.length === mb.length && ma.every((v, i) => v === mb[i]));
 }
 { /* the song by its rows, to its end */
   const dev = await deviceFromBackup(bytes, bk);

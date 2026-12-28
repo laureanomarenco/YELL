@@ -316,8 +316,17 @@ static struct { volatile uint32_t peak, late, shed; } load_diag;
  * render in its time either way; a core 1 given up mid-session: NVOICE again from the next note */
 #define VOICES_2CORE 12u
 static int mc_two(void);                                /* (fx.c) */
+#ifdef FELUCCA_WEB
+/* (YELL) the browser's stems "apart" (web_voices_apart): every part its own NVOICE voices, as FELUCCA_HOST_POWER, so
+ * no part takes a voice from another (the stem is the part alone; the mix is no longer the FM-1's) */
+static uint8_t web_vapart;
+#endif
 static uint32_t voice_cap(void)
 {
+#ifdef FELUCCA_WEB
+    if (web_vapart)
+        return NPART * NVOICE;
+#endif
     uint32_t c = sys_load == LOAD_ECO ? ECO_VOICES : FELUCCA_HOST_POWER ? VOICES_ALL : mc_two() ? VOICES_2CORE : NVOICE;
     return c < gov_cap ? c : gov_cap;
 }
